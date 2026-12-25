@@ -1,9 +1,39 @@
 import Foundation
+import Security
 
 enum AppConfig {
-    /// true = Beispieldaten aus MockData. Auf false stellen, sobald die REST-Endpunkte in den Plugins stehen.
-    static let useMock = true
+    /// Echte Daten sind der Standard. Beispieldaten lassen sich in Debug-Builds auf dem Anmelde-Screen einschalten.
+    static var useMock: Bool { UserDefaults.standard.bool(forKey: "useMock") }
     static let baseURL = URL(string: "https://www.bierbachelor.com/wp-json")!
+}
+
+/// Sicherer Speicher für den Anmelde-Token (iOS-Schlüsselbund).
+enum Keychain {
+    private static let service = "com.hoersaalevents.mybbsc"
+
+    private static func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: key]
+    }
+
+    static func set(_ value: Data?, for key: String) {
+        SecItemDelete(query(key) as CFDictionary)
+        guard let value else { return }
+        var item = query(key)
+        item[kSecValueData as String] = value
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func get(_ key: String) -> Data? {
+        var item = query(key)
+        item[kSecReturnData as String] = true
+        item[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(item as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
+    }
 }
 
 /// Alles, was die App vom Server braucht. MockBackend und RestBackend erfüllen dasselbe Protokoll.
@@ -21,6 +51,10 @@ protocol Backend {
     func sendMessage(eventID: Int, title: String, body: String, whatsapp: Bool) async throws
     func saveDispo(eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) async throws
     func registerDevice(token: String) async throws
+    /// Gespeicherte Anmeldung ("Angemeldet bleiben"), falls vorhanden.
+    func restoreSession() -> Profile?
+    func remember(_ profile: Profile, keep: Bool)
+    func signOut()
 }
 
 struct MockBackend: Backend {
@@ -37,16 +71,45 @@ struct MockBackend: Backend {
     func sendMessage(eventID: Int, title: String, body: String, whatsapp: Bool) async throws {}
     func saveDispo(eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) async throws {}
     func registerDevice(token: String) async throws {}
+    func restoreSession() -> Profile? { nil }
+    func remember(_ profile: Profile, keep: Bool) {}
+    func signOut() {}
 }
 
 enum APIError: Error {
-    case http(Int)
+    case http(Int, String?)
     case invalidResponse
+}
+
+extension Error {
+    /// Verständliche Meldung, die auch zeigt, woran es liegt.
+    var userMessage: String {
+        if let api = self as? APIError {
+            switch api {
+            case .http(401, _), .http(403, _): return "Benutzername oder Passwort stimmt nicht, oder die Anmeldung ist abgelaufen."
+            case .http(404, _): return "Schnittstelle nicht gefunden (404). Ist das Plugin auf bierbachelor.com aktuell?"
+            case .http(let code, let message): return "Fehler \(code)" + (message.map { ": " + $0 } ?? "")
+            case .invalidResponse: return "Unerwartete Antwort der Website."
+            }
+        }
+        if let decoding = self as? DecodingError {
+            switch decoding {
+            case .keyNotFound(let key, let context):
+                return "Antwort passt nicht zur App: Feld „\(key.stringValue)“ fehlt (\(context.codingPath.map(\.stringValue).joined(separator: ".")))."
+            case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
+                return "Antwort passt nicht zur App: \(context.codingPath.map(\.stringValue).joined(separator: ".")) \(context.debugDescription)"
+            @unknown default:
+                return "Antwort passt nicht zur App."
+            }
+        }
+        if self is URLError { return "Keine Verbindung zu bierbachelor.com." }
+        return localizedDescription
+    }
 }
 
 /// Geplante Endpunkte. Namespaces: mybbsc/v1 (myBBSC), qts/v1 (Q Timesheet). Die Termin-Daten liefert myBBSC aus Städte.
 final class RestBackend: Backend {
-    private var token: String?
+    private var token: String? = Keychain.get("token").flatMap { String(data: $0, encoding: .utf8) }
 
     private struct LoginResponse: Decodable { let token: String; let profile: Profile }
     private struct Empty: Decodable {}
@@ -58,9 +121,24 @@ final class RestBackend: Backend {
     }()
     private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        // Nimmt ISO 8601 und die üblichen MySQL-Formate an.
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            if let date = ISO8601DateFormatter().date(from: text) { return date }
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
+            for format in ["yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd"] {
+                formatter.dateFormat = format
+                if let date = formatter.date(from: text) { return date }
+            }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Datum nicht lesbar: \(text)"))
+        }
         return decoder
     }()
+
+    private struct ErrorBody: Decodable { let message: String? }
 
     private func call<T: Decodable>(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> T {
         var request = URLRequest(url: AppConfig.baseURL.appendingPathComponent(path))
@@ -73,7 +151,9 @@ final class RestBackend: Backend {
         }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
-        guard (200..<300).contains(http.statusCode) else { throw APIError.http(http.statusCode) }
+        guard (200..<300).contains(http.statusCode) else {
+            throw APIError.http(http.statusCode, (try? JSONDecoder().decode(ErrorBody.self, from: data))?.message)
+        }
         if T.self == Empty.self, let empty = Empty() as? T { return empty }
         return try Self.decoder.decode(T.self, from: data)
     }
@@ -82,6 +162,22 @@ final class RestBackend: Backend {
         let response: LoginResponse = try await call("POST", "mybbsc/v1/login", body: ["username": user, "password": password])
         token = response.token
         return response.profile
+    }
+
+    func restoreSession() -> Profile? {
+        guard token != nil, let data = Keychain.get("profile") else { return nil }
+        return try? JSONDecoder().decode(Profile.self, from: data)
+    }
+
+    func remember(_ profile: Profile, keep: Bool) {
+        Keychain.set(keep ? token?.data(using: .utf8) : nil, for: "token")
+        Keychain.set(keep ? (try? JSONEncoder().encode(profile)) : nil, for: "profile")
+    }
+
+    func signOut() {
+        token = nil
+        Keychain.set(nil, for: "token")
+        Keychain.set(nil, for: "profile")
     }
     func events() async throws -> [Event] { try await call("GET", "mybbsc/v1/events") }
     func register(eventID: Int) async throws {

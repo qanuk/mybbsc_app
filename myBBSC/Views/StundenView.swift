@@ -8,8 +8,8 @@ enum HoursMode: String, CaseIterable, Identifiable {
 struct StundenView: View {
     @EnvironmentObject var store: AppStore
     @State private var mode: HoursMode = .liste
-    @State private var month = makeDate(2027, 1, 1)
-    @State private var weekStart = makeDate(2027, 1, 4)
+    @State private var month = Date()
+    @State private var weekStart = deCalendar.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
     @State private var editing: HourEntry?
     @State private var creating: HourEntry?
     @State private var showLock = false
@@ -36,6 +36,7 @@ struct StundenView: View {
             .padding(20)
         }
         .navigationTitle("Stunden")
+        .refreshable { await store.loadAll() }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { showTemplates = true } label: { Image(systemName: "doc.text") }

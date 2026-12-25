@@ -167,6 +167,28 @@ struct Event: Identifiable, Codable, Hashable {
     }
 }
 
+// Tolerantes Lesen: fehlende Rollen und fehlende IDs der Ablaufzeilen sind kein Fehler.
+extension Member {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        first = try c.decode(String.self, forKey: .first)
+        last = try c.decodeIfPresent(String.self, forKey: .last) ?? ""
+        residence = try c.decodeIfPresent(String.self, forKey: .residence)
+        phone = try c.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        roles = (try? c.decode([Role].self, forKey: .roles)) ?? []
+    }
+}
+
+extension ScheduleItem {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
+        time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+    }
+}
+
 // MARK: - Stunden (Q Timesheet)
 
 /// Status aus qts_team_hours.state

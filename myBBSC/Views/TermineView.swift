@@ -26,6 +26,7 @@ struct TermineView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                if let notice = store.notice { HintBox(notice) }
                 HStack(spacing: 8) {
                     filterButton("Alle", active: !onlyMine) { onlyMine = false }
                     filterButton("Meine", active: onlyMine) { onlyMine = true }
@@ -60,6 +61,7 @@ struct TermineView: View {
             .padding(20)
         }
         .navigationTitle("Termine")
+        .refreshable { await store.loadAll() }
         .onAppear { if openID == nil { openID = filtered.first?.id } }
         .sheet(item: $detail) { TerminDetailView(eventID: $0.id) }
         .sheet(item: $contact) { KontaktSheet(ref: $0).presentationDetents([.medium]) }

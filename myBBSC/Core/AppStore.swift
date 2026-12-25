@@ -16,7 +16,19 @@ final class AppStore: ObservableObject {
     let places = ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"]
     let tasks = ["Büro", "Einlass", "Gruppenführung", "Merch"]
 
-    private let api: any Backend = AppConfig.useMock ? MockBackend() : RestBackend()
+    @Published var notice: String?
+
+    private let rest = RestBackend()
+    private var api: any Backend = MockBackend()
+
+    init() {
+        api = AppConfig.useMock ? MockBackend() : rest
+        // "Angemeldet bleiben": gespeicherte Anmeldung übernehmen und Daten nachladen
+        if let saved = api.restoreSession() {
+            profile = saved
+            Task { await loadAll() }
+        }
+    }
 
     var isLoggedIn: Bool { profile != nil }
     var myID: Int { profile?.memberID ?? -1 }
@@ -28,22 +40,47 @@ final class AppStore: ObservableObject {
         isBusy = true
         loginError = nil
         defer { isBusy = false }
+        api = AppConfig.useMock ? MockBackend() : rest
         do {
             let loaded = try await api.login(user: user, password: password)
             events = try await api.events()
+            api.remember(loaded, keep: UserDefaults.standard.object(forKey: "keepLoggedIn") as? Bool ?? true)
+            profile = loaded
+            await loadTimesheet()
+        } catch {
+            loginError = error.userMessage
+        }
+    }
+
+    /// Termine, Stunden und Urlaub neu laden (auch per Herunterziehen).
+    func loadAll() async {
+        do {
+            events = try await api.events()
+            notice = nil
+        } catch {
+            if case APIError.http(401, _) = error { logout(); return }
+            notice = error.userMessage
+        }
+        await loadTimesheet()
+    }
+
+    /// Stunden und Urlaub kommen aus Q Timesheet. Fehlt dessen Schnittstelle, bleiben die Termine nutzbar.
+    private func loadTimesheet() async {
+        do {
             hours = try await api.hours()
             vacations = try await api.vacations()
-            profile = loaded
         } catch {
-            loginError = "Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen."
+            notice = "Stunden und Urlaub konnten nicht geladen werden. " + error.userMessage
         }
     }
 
     func logout() {
+        api.signOut()
         profile = nil
         events = []
         hours = []
         vacations = []
+        notice = nil
     }
 
     // MARK: Termine

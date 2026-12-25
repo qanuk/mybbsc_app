@@ -1,13 +1,13 @@
 # myBBSC App (iOS)
 
 Mitarbeiter-App für den Bier Bachelor: zu Terminen eintragen, Dispo lesen, Stunden buchen, Urlaub beantragen.
-Stand 0.1.0: läuft mit Beispieldaten, die Anbindung an bierbachelor.com ist vorbereitet.
+Stand 0.2.0: angebunden an bierbachelor.com (myBBSC, Q Timesheet, Städte).
 
 ## Starten
 
 1. Xcode 16 oder neuer auf dem Mac, dann `myBBSC.xcodeproj` öffnen.
 2. Oben ein iPhone als Simulator wählen und mit dem Play-Knopf starten.
-3. Anmelden geht mit beliebigen Zugangsdaten, solange die Beispieldaten aktiv sind.
+3. Anmelden mit deinem Zugang von bierbachelor.com.
 4. Für ein echtes iPhone: Ziel „myBBSC" > Signing & Capabilities > dein Team wählen. Die Bundle-ID ist `com.hoersaalevents.mybbsc`.
 
 Falls Xcode die Projektdatei nicht öffnet: `brew install xcodegen`, dann im Ordner `xcodegen generate`. Die `project.yml` liegt bei.
@@ -35,9 +35,15 @@ Wichtig: Der Code wurde ohne Mac geschrieben und nur auf Syntax geprüft, nicht 
 - Stunden: Liste, Woche, Kalender, Eintrag erfassen, Rückfrage, Monat sperren, Vorlagen, Standardwerte
 - Urlaub mit Antrag, FAQ mit Suche, Profil mit Anmeldeart ändern
 
-## Von Beispieldaten auf echte Daten
+## Echte Daten
 
-In `Core/Backend.swift` steht `AppConfig.useMock = true`. Auf `false` gestellt, nutzt die App `RestBackend` gegen `https://www.bierbachelor.com/wp-json`. Diese Endpunkte müssen die Plugins dafür liefern:
+Seit 0.2.0 spricht die App standardmäßig mit `https://www.bierbachelor.com/wp-json` (`RestBackend` in `Core/Backend.swift`). In Debug-Builds gibt es auf dem Anmelde-Screen den Schalter „Beispieldaten verwenden (nur Test)".
+
+- Der Anmelde-Token liegt im iOS-Schlüsselbund. Mit „Angemeldet bleiben" startet die App direkt in die Terminliste.
+- Passt eine Antwort der Website nicht zur App, zeigt die Meldung das betroffene Feld. Diese Meldung bitte weitergeben.
+- Achtung: Es gibt keine Testumgebung. Eintragen, Speichern und Sperren schreiben in die echten Daten.
+
+Diese Endpunkte nutzt die App:
 
 | Methode | Pfad | Plugin | Zweck |
 |---|---|---|---|
@@ -60,7 +66,6 @@ Parken kommt aus Städte ab 2.1.171: `start_parken` / `end_parken`, `*_parken_hi
 ## Noch offen
 
 - Push: Anmeldung des Geräts bei Apple (APNs) und die Push-Berechtigung fehlen noch. Dafür braucht es das Apple-Developer-Konto und den Endpunkt `devices`.
-- Token sicher speichern (Keychain), damit „Angemeldet bleiben" wirkt.
 - Bilder: Wortmarke, Figuren und App-Icon sind Ausschnitte aus der Browseransicht. Bitte durch die Originaldateien ersetzen (Icon: 1024 × 1024 px ohne Transparenz).
 - FAQ-Texte aus myBBSC übernehmen, Leitfaden-Text als Feld in Städte pflegen.
 - Platzhalter in eckigen Klammern (Adressen, Öffnungszeiten, Ansprechpartner, Parkhinweise) kommen später aus Städte.

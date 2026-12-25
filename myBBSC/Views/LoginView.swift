@@ -6,6 +6,7 @@ struct LoginView: View {
     @State private var user = ""
     @State private var password = ""
     @AppStorage("keepLoggedIn") private var keepLoggedIn = true
+    @AppStorage("useMock") private var useMock = false
 
     var body: some View {
         ScrollView {
@@ -36,6 +37,9 @@ struct LoginView: View {
                         .autocorrectionDisabled()
                     LabeledField(label: "Passwort", text: $password, placeholder: "Passwort", secure: true)
                     ToggleRow(title: "Angemeldet bleiben", isOn: $keepLoggedIn)
+                    #if DEBUG
+                    ToggleRow(title: "Beispieldaten verwenden (nur Test)", isOn: $useMock)
+                    #endif
 
                     if let error = store.loginError {
                         Text(error).font(.system(size: 13)).foregroundStyle(Theme.danger)

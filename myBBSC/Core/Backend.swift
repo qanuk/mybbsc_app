@@ -86,7 +86,9 @@ extension Error {
     var userMessage: String {
         if let api = self as? APIError {
             switch api {
-            case .http(401, _), .http(403, _): return "Benutzername oder Passwort stimmt nicht, oder die Anmeldung ist abgelaufen."
+            case .http(401, let message), .http(403, let message):
+                return message ?? "Benutzername oder Passwort stimmt nicht, oder die Anmeldung ist abgelaufen."
+            case .http(429, let message): return message ?? "Zu viele Fehlversuche. Bitte später erneut versuchen."
             case .http(404, _): return "Schnittstelle nicht gefunden (404). Ist das Plugin auf bierbachelor.com aktuell?"
             case .http(let code, let message): return "Fehler \(code)" + (message.map { ": " + $0 } ?? "")
             case .invalidResponse: return "Unerwartete Antwort der Website."

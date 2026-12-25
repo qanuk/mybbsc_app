@@ -178,15 +178,31 @@ struct LabeledField: View {
     var placeholder: String = ""
     var keyboard: UIKeyboardType = .default
     var secure = false
+    @State private var reveal = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: 0x4A4D57))
-            Group {
+            HStack(spacing: 8) {
+                Group {
+                    if secure && !reveal {
+                        SecureField(placeholder, text: $text)
+                    } else {
+                        TextField(placeholder, text: $text)
+                            .keyboardType(secure ? .asciiCapable : keyboard)
+                            .textInputAutocapitalization(secure ? .never : nil)
+                            .autocorrectionDisabled(secure)
+                    }
+                }
                 if secure {
-                    SecureField(placeholder, text: $text)
-                } else {
-                    TextField(placeholder, text: $text).keyboardType(keyboard)
+                    Button { reveal.toggle() } label: {
+                        Image(systemName: reveal ? "eye.slash" : "eye")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Theme.muted)
+                            .frame(width: 32, height: 32)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(reveal ? "Passwort verbergen" : "Passwort anzeigen")
                 }
             }
             .font(.system(size: 16))

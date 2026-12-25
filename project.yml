@@ -18,7 +18,7 @@ targets:
     sources: [myBBSC]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.qanuk.mybbsc
+        PRODUCT_BUNDLE_IDENTIFIER: mybbsc-by-bbsc
         PRODUCT_NAME: myBBSC
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic

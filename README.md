@@ -11,7 +11,7 @@ Alles läuft im Browser, wie bei der Prost! Scan App:
 2. Sind in der Umgebung „Apple" die Secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` und `ASC_KEY_P8` gesetzt, lädt derselbe Lauf den Build zu TestFlight hoch.
 3. Auf dem iPhone die App „TestFlight" öffnen und myBBSC installieren.
 
-Voraussetzung bei Apple: In App Store Connect gibt es eine App mit der Bundle-ID `io.qanuk.mybbsc` (Team G8C5JV544K).
+Voraussetzung bei Apple: In App Store Connect gibt es eine App mit der Bundle-ID `mybbsc-by-bbsc` (Team G8C5JV544K).
 
 Wer lokal arbeiten will: `brew install xcodegen`, dann `xcodegen generate` und `myBBSC.xcodeproj` öffnen. Das Xcode-Projekt liegt nicht im Repository, es wird aus `project.yml` erzeugt.
 

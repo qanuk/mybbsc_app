@@ -100,7 +100,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           python3 -m pip install --quiet --break-system-packages pyjwt cryptography
-          python3 ci/check_apple.py "$KEY_PATH" io.qanuk.mybbsc
+          python3 ci/check_apple.py "$KEY_PATH" mybbsc-by-bbsc
 
       - name: Archiv bauen
         if: steps.check.outputs.ready == 'true'

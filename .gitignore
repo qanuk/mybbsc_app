@@ -6,3 +6,6 @@ build/
 *.ipa
 *.dSYM.zip
 *.dSYM
+
+# Wird aus project.yml erzeugt
+*.xcodeproj

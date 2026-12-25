@@ -1,0 +1,156 @@
+name: iOS
+
+# Baut die App bei jedem Push im Simulator.
+# Auf main (oder per Hand gestartet) wird der Build zusätzlich zu TestFlight hochgeladen,
+# sobald die Secrets ASC_KEY_ID, ASC_ISSUER_ID und ASC_KEY_P8 gesetzt sind.
+# Aufbau wie bei der Prost! Scan App (hoersaalevents/prost-scan-app).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Bauen
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Neuestes Xcode wählen
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Projekt erzeugen
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Im Simulator bauen
+        run: |
+          set -o pipefail
+          UDID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')"
+          xcodebuild build \
+            -project myBBSC.xcodeproj \
+            -scheme myBBSC \
+            -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Fehler zusammenfassen
+        if: failure()
+        run: |
+          {
+            echo "### Compiler-Fehler"
+            echo '```'
+            grep -E "error:" "$RUNNER_TEMP/build.log" | sed "s#$GITHUB_WORKSPACE/##" | sort -u | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E "error:" "$RUNNER_TEMP/build.log" | sed "s#$GITHUB_WORKSPACE/##" | sort -u | head -80 | sed 's/^/BUILDERROR /'
+
+      - name: Protokoll sichern
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+
+  testflight:
+    name: Zu TestFlight hochladen
+    # Secrets liegen in der Umgebung "Apple" (Repo-Secrets funktionieren ebenfalls)
+    environment: Apple
+    needs: [build]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Voraussetzungen prüfen
+        id: check
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          if [ -n "$missing" ]; then
+            echo "::warning::TestFlight-Upload übersprungen, es fehlt:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Neuestes Xcode wählen
+        if: steps.check.outputs.ready == 'true'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+
+      - name: Schlüssel ablegen
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          python3 ci/write_key.py "$KEY_PATH"
+          echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Projekt erzeugen
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Archiv bauen
+        if: steps.check.outputs.ready == 'true'
+        # Ohne Signatur: Signiert wird erst beim Hochladen mit dem Vertriebszertifikat.
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project myBBSC.xcodeproj \
+            -scheme myBBSC \
+            -configuration Release \
+            -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/myBBSC.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            2>&1 | tee "$RUNNER_TEMP/archive.log"
+
+      - name: Hochladen
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/myBBSC.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"
+          echo "Build ${{ github.run_number }} ist hochgeladen. In TestFlight erscheint er nach der Verarbeitung durch Apple (meist 5 bis 15 Minuten)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+      - name: Protokolle sichern
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: upload-logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/export.log

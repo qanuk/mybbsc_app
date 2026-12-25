@@ -9,7 +9,7 @@ enum AppConfig {
 
 /// Sicherer Speicher für den Anmelde-Token (iOS-Schlüsselbund).
 enum Keychain {
-    private static let service = "com.hoersaalevents.mybbsc"
+    private static let service = "io.qanuk.mybbsc"
 
     private static func query(_ key: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

@@ -71,4 +71,11 @@ if not body.get("data"):
           f"Bundle-ID registriert: {'ja' if registered else 'nein'}. "
           f"Schlüssel sieht überhaupt Apps in diesem Konto: {'ja' if visible else 'nein'}.")
     sys.exit(1)
-print(f"App mit der Bundle-ID {bundle_id} gefunden.")
+print(f"App mit der Bundle-ID {bundle_id} gefunden: {body['data'][0]['attributes'].get('name')}")
+# Doppelte Einträge erkennen: alle Apps zeigen, die "bbsc" im Namen oder in der Bundle-ID tragen
+s6, b6 = get("/v1/apps", {"limit": 200})
+if s6 == 200:
+    for app in b6.get("data", []):
+        a = app["attributes"]
+        if "bbsc" in (a.get("name") or "").lower() or "bbsc" in (a.get("bundleId") or "").lower():
+            print(f"App in App Store Connect: {a.get('name')} | Bundle-ID {a.get('bundleId')} | SKU {a.get('sku')}")

@@ -1,0 +1,324 @@
+import SwiftUI
+
+// MARK: - Helfer
+
+enum Fmt {
+    static func make(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        formatter.dateFormat = format
+        return formatter
+    }
+    static let day = make("dd.MM.")
+    static let short = make("dd.MM.yyyy")
+    static let full = make("EEEE, dd.MM.yyyy")
+    static let weekday = make("EEEEEE")
+    static let weekdayShort = make("EEEEEE, dd.MM.yyyy")
+    static let month = make("LLLL yyyy")
+
+    /// 7.0 -> "7,00"
+    static func hours(_ value: Double) -> String {
+        String(format: "%.2f", value).replacingOccurrences(of: ".", with: ",")
+    }
+    static func euro(_ value: Double) -> String { hours(value) + " €" }
+}
+
+var deCalendar: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.locale = Locale(identifier: "de_DE")
+    calendar.firstWeekday = 2
+    return calendar
+}()
+
+func makeDate(_ year: Int, _ month: Int, _ day: Int) -> Date {
+    deCalendar.date(from: DateComponents(year: year, month: month, day: day)) ?? Date()
+}
+
+extension Date {
+    /// Datum mit Uhrzeit "HH:mm".
+    func at(_ time: String) -> Date {
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return self }
+        return deCalendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: self) ?? self
+    }
+    func sameMonth(as other: Date) -> Bool { deCalendar.isDate(self, equalTo: other, toGranularity: .month) }
+    func sameDay(as other: Date) -> Bool { deCalendar.isDate(self, inSameDayAs: other) }
+    func adding(days: Int) -> Date { deCalendar.date(byAdding: .day, value: days, to: self) ?? self }
+    func adding(months: Int) -> Date { deCalendar.date(byAdding: .month, value: months, to: self) ?? self }
+}
+
+func minutes(_ time: String) -> Int? {
+    let parts = time.split(separator: ":").compactMap { Int($0) }
+    return parts.count == 2 ? parts[0] * 60 + parts[1] : nil
+}
+
+// MARK: - Termine
+
+enum Role: String, Codable, CaseIterable, Hashable {
+    case scan, lead, car
+
+    var label: String {
+        switch self {
+        case .scan: return "Scannt"
+        case .lead: return "Verantwortung"
+        case .car: return "Holt Auto ab"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .scan: return "qrcode.viewfinder"
+        case .lead: return "star"
+        case .car: return "car"
+        }
+    }
+}
+
+struct Member: Identifiable, Codable, Hashable {
+    var id: Int
+    var first: String
+    var last: String
+    var residence: String?      // Wohnort aus "Meine Daten"; nil = nicht gepflegt
+    var phone: String
+    var roles: [Role] = []
+
+    var name: String { first + " " + last }
+    var isOS: Bool { residence == "Osnabrück" }
+    var pillColor: Color {
+        guard residence != nil else { return Theme.greyPill }
+        return isOS ? Theme.osPill : Theme.orange
+    }
+}
+
+/// Parken aus Städte: pp_loc_preise.start_parken / end_parken, *_parken_hinweis, *_parken_maps.
+struct Parking: Codable, Hashable {
+    var hint: String
+    var mapsURL: String?
+}
+
+struct Location: Identifiable, Codable, Hashable {
+    var id: Int
+    var name: String
+    var address: String
+    var openingHours: String
+    var contactName: String
+    var contactPhone: String
+    var mapsURL: String?
+    var parking: Parking?       // nil = Schalter "Parken" in Städte aus
+}
+
+struct StartGroup: Identifiable, Codable, Hashable {
+    var id: Int
+    var location: Location
+    var time: String            // Startzeit "18:00"
+    var memberIDs: [Int]
+}
+
+enum EventType: String, Codable, Hashable {
+    case bbsc, cbsc
+
+    var title: String { self == .bbsc ? "Bier Bachelor" : "Cocktail Bachelor" }
+    var icon: String { self == .bbsc ? "mug" : "wineglass" }
+    var color: Color { self == .bbsc ? Theme.button : Theme.orange }
+}
+
+struct ScheduleItem: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var time: String
+    var text: String
+}
+
+struct Event: Identifiable, Codable, Hashable {
+    var id: Int
+    var date: Date
+    var city: String
+    var type: EventType
+    var departure: String       // Abfahrt Osnabrück "15:00"
+    var endFrom: String         // Ende von
+    var endTo: String           // Ende bis
+    var end: Location
+    var starts: [StartGroup]
+    var members: [Member]
+    var needOS: Int
+    var needCity: Int
+    var registered: Bool
+    var schedule: [ScheduleItem]
+    var cars: [String]
+    var scheduleNote: String
+    var hotel: String?          // nur gesetzt, wenn wirklich gebucht
+    var dispoUpdated: String?
+    var dispoChanges: String?
+
+    var osCount: Int { members.filter(\.isOS).count }
+    var cityCount: Int { members.count - osCount }
+    var quotaOS: String { "\(osCount)|\(needOS)" }
+    var quotaCity: String { "\(cityCount)|\(needCity)" }
+    var quotaTotal: String { "\(members.count)|\(needOS + needCity)" }
+    var route: String { starts.map(\.location.name).joined(separator: " / ") + " → " + end.name }
+
+    func member(_ id: Int) -> Member? { members.first { $0.id == id } }
+    func group(of memberID: Int) -> (index: Int, group: StartGroup)? {
+        for (index, group) in starts.enumerated() where group.memberIDs.contains(memberID) { return (index, group) }
+        return nil
+    }
+    var startDate: Date { date.at(departure) }
+    var endDate: Date {
+        let end = date.at(endTo)
+        return end < startDate ? end.adding(days: 1) : end
+    }
+}
+
+// MARK: - Stunden (Q Timesheet)
+
+/// Status aus qts_team_hours.state
+enum EntryState: Int, Codable, Hashable {
+    case offen = 0, gesperrt, bestaetigt, rueckfrage, abgelehnt
+
+    var label: String {
+        switch self {
+        case .offen: return "Offen"
+        case .gesperrt: return "Gesperrt"
+        case .bestaetigt: return "Bestätigt"
+        case .rueckfrage: return "Rückfrage"
+        case .abgelehnt: return "Abgelehnt"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .offen: return Theme.button
+        case .gesperrt: return Theme.muted
+        case .bestaetigt: return Color(hex: 0x0D6832)
+        case .rueckfrage: return Color(hex: 0xA05A00)
+        case .abgelehnt: return Theme.danger
+        }
+    }
+    var editable: Bool { self == .offen || self == .rueckfrage }
+}
+
+struct HourEntry: Identifiable, Codable, Hashable {
+    var id: Int
+    var date: Date
+    var start: String
+    var end: String
+    var pause: Double
+    var travel: Double
+    var driver: Bool
+    var place: String
+    var task: String
+    var note: String = ""
+    var state: EntryState = .offen
+    var hint: String?           // Rückfrage-Text der Abrechnung
+
+    /// Arbeitszeit ohne Reise
+    var work: Double {
+        guard let from = minutes(start), var to = minutes(end) else { return 0 }
+        if to <= from { to += 24 * 60 }
+        return max(0, Double(to - from) / 60 - pause)
+    }
+    var total: Double { work + travel }
+}
+
+struct TemplateLine: Codable, Hashable {
+    var dayOffset: Int
+    var start: String
+    var end: String
+    var pause: Double
+    var place: String
+    var task: String
+}
+
+struct HourTemplate: Identifiable, Codable, Hashable {
+    var id: Int
+    var name: String
+    var active: Bool
+    var lines: [TemplateLine]
+}
+
+struct HourDefaults: Codable, Hashable {
+    var start = "17:00"
+    var end = "24:00"
+    var pause = 1.5
+    var travel = 0.0
+    var driver = false
+    var place = "Osnabrück"
+    var task = "Gruppenführung"
+    var note = ""
+}
+
+// MARK: - Urlaub
+
+enum VacationKind: String, Codable, CaseIterable, Hashable {
+    case urlaub = "Urlaub", krankheit = "Krankheit", fortbildung = "Fortbildung"
+}
+
+enum VacationState: String, Codable, Hashable {
+    case beantragt = "Beantragt", genehmigt = "Genehmigt", abgelehnt = "Abgelehnt"
+
+    var color: Color {
+        switch self {
+        case .beantragt: return Color(hex: 0xA05A00)
+        case .genehmigt: return Color(hex: 0x0D6832)
+        case .abgelehnt: return Theme.danger
+        }
+    }
+}
+
+struct VacationRequest: Identifiable, Codable, Hashable {
+    var id: Int
+    var kind: VacationKind
+    var from: Date
+    var to: Date
+    var note: String
+    var state: VacationState = .beantragt
+
+    /// Arbeitstage Montag bis Freitag
+    var days: Int {
+        var count = 0
+        var day = from
+        while day <= to {
+            let weekday = deCalendar.component(.weekday, from: day)
+            if weekday != 1 && weekday != 7 { count += 1 }
+            day = day.adding(days: 1)
+        }
+        return count
+    }
+}
+
+// MARK: - Profil, FAQ
+
+struct Profile: Codable, Hashable {
+    var memberID: Int
+    var first: String
+    var last: String
+    var address: String
+    var zip: String
+    var city: String
+    var email: String
+    var phone: String
+    var shirt: String
+    var registrationType: String
+    var role: String
+    var isAdmin: Bool
+    var hourlyRate: Double
+    var monthLimit: Double
+    var vacationDays: Int
+}
+
+struct FAQItem: Identifiable, Hashable {
+    var id = UUID()
+    var question: String
+    var answer: String
+}
+
+struct FAQSection: Identifiable, Hashable {
+    var id = UUID()
+    var title: String
+    var items: [FAQItem]
+}
+
+/// Inhalt des Admin-Screens "Dispo bearbeiten"
+struct Dispo: Codable, Hashable {
+    var departure: String
+    var cars: String
+    var schedule: String
+    var note: String
+}

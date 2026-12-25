@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// Zentraler Zustand der App. Änderungen wirken sofort lokal und gehen danach an das Backend.
+@MainActor
+final class AppStore: ObservableObject {
+    @Published var profile: Profile?
+    @Published var events: [Event] = []
+    @Published var hours: [HourEntry] = []
+    @Published var templates: [HourTemplate] = MockData.templates
+    @Published var vacations: [VacationRequest] = []
+    @Published var defaults = HourDefaults()
+    @Published var loginError: String?
+    @Published var isBusy = false
+
+    let faq: [FAQSection] = MockData.faq
+    let places = ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"]
+    let tasks = ["Büro", "Einlass", "Gruppenführung", "Merch"]
+
+    private let api: any Backend = AppConfig.useMock ? MockBackend() : RestBackend()
+
+    var isLoggedIn: Bool { profile != nil }
+    var myID: Int { profile?.memberID ?? -1 }
+    var isAdmin: Bool { profile?.isAdmin ?? false }
+
+    // MARK: Anmeldung
+
+    func login(user: String, password: String) async {
+        isBusy = true
+        loginError = nil
+        defer { isBusy = false }
+        do {
+            let loaded = try await api.login(user: user, password: password)
+            events = try await api.events()
+            hours = try await api.hours()
+            vacations = try await api.vacations()
+            profile = loaded
+        } catch {
+            loginError = "Anmeldung fehlgeschlagen. Bitte Zugangsdaten prüfen."
+        }
+    }
+
+    func logout() {
+        profile = nil
+        events = []
+        hours = []
+        vacations = []
+    }
+
+    // MARK: Termine
+
+    func event(_ id: Int) -> Event? { events.first { $0.id == id } }
+
+    /// Eintragen. Austragen gibt es bewusst nicht.
+    func register(_ eventID: Int) {
+        guard let index = events.firstIndex(where: { $0.id == eventID }), let profile else { return }
+        events[index].registered = true
+        if events[index].member(profile.memberID) == nil {
+            events[index].members.append(Member(id: profile.memberID, first: profile.first, last: profile.last,
+                                                residence: profile.city, phone: profile.phone))
+        }
+        Task { try? await api.register(eventID: eventID) }
+    }
+
+    func saveDispo(_ eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
+        var changes: [String] = []
+        if events[index].departure != dispo.departure { changes.append("Abfahrt") }
+        let cars = dispo.cars.split(separator: "\n").map(String.init)
+        if events[index].cars != cars { changes.append("Autos") }
+        let schedule: [ScheduleItem] = dispo.schedule.split(separator: "\n").map { line in
+            let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
+            return ScheduleItem(time: parts.first ?? "", text: parts.count > 1 ? parts[1] : "")
+        }
+        if events[index].schedule.map(\.text) != schedule.map(\.text) || events[index].schedule.map(\.time) != schedule.map(\.time) {
+            changes.append("Ablauf")
+        }
+        if events[index].scheduleNote != dispo.note { changes.append("Hinweise") }
+        events[index].departure = dispo.departure
+        events[index].cars = cars
+        events[index].schedule = schedule
+        events[index].scheduleNote = dispo.note
+        events[index].dispoUpdated = Fmt.make("dd.MM.yyyy, HH:mm").string(from: Date()) + " Uhr"
+        events[index].dispoChanges = changes.isEmpty ? nil : changes.joined(separator: ", ")
+        Task { try? await api.saveDispo(eventID: eventID, dispo: dispo, push: push, email: email, whatsapp: whatsapp) }
+    }
+
+    func sendMessage(_ eventID: Int, title: String, body: String, whatsapp: Bool) {
+        Task { try? await api.sendMessage(eventID: eventID, title: title, body: body, whatsapp: whatsapp) }
+    }
+
+    // MARK: Stunden
+
+    func entries(in month: Date) -> [HourEntry] {
+        hours.filter { $0.date.sameMonth(as: month) }.sorted { $0.date > $1.date }
+    }
+
+    func newEntry(on date: Date) -> HourEntry {
+        HourEntry(id: (hours.map(\.id).max() ?? 0) + 1, date: date, start: defaults.start, end: defaults.end,
+                  pause: defaults.pause, travel: defaults.travel, driver: defaults.driver,
+                  place: defaults.place, task: defaults.task, note: defaults.note)
+    }
+
+    func save(_ entry: HourEntry) {
+        if let index = hours.firstIndex(where: { $0.id == entry.id }) {
+            hours[index] = entry
+        } else {
+            hours.append(entry)
+        }
+        Task { try? await api.saveHour(entry) }
+    }
+
+    func lock(month: Date) {
+        for index in hours.indices where hours[index].date.sameMonth(as: month) && hours[index].state == .offen {
+            hours[index].state = .gesperrt
+        }
+        let parts = deCalendar.dateComponents([.year, .month], from: month)
+        Task { try? await api.lockMonth(year: parts.year ?? 0, month: parts.month ?? 0) }
+    }
+
+    func apply(_ template: HourTemplate, on date: Date) {
+        for line in template.lines {
+            var entry = newEntry(on: date.adding(days: line.dayOffset))
+            entry.start = line.start
+            entry.end = line.end
+            entry.pause = line.pause
+            entry.travel = 0
+            entry.place = line.place
+            entry.task = line.task
+            save(entry)
+        }
+    }
+
+    // MARK: Urlaub, Profil
+
+    func request(_ vacation: VacationRequest) {
+        var request = vacation
+        request.id = (vacations.map(\.id).max() ?? 0) + 1
+        vacations.insert(request, at: 0)
+        Task { try? await api.requestVacation(request) }
+    }
+
+    func save(_ newProfile: Profile) {
+        profile = newProfile
+        Task { try? await api.saveProfile(newProfile) }
+    }
+
+    func requestRegistrationType(_ type: String, message: String) {
+        Task { try? await api.requestRegistrationType(type, message: message) }
+    }
+}

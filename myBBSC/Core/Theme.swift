@@ -125,6 +125,32 @@ struct StatTile: View {
     }
 }
 
+/// Eigener Schalter wie in den Mockups: Bahn 50 x 30, runder weißer Knopf, an = Website-Blau.
+struct BrandToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.label
+            Spacer(minLength: 8)
+            Capsule()
+                .fill(configuration.isOn ? Theme.brand : Color(hex: 0xC9CCD6))
+                .frame(width: 50, height: 30)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 24, height: 24)
+                        .shadow(color: Color.black.opacity(0.25), radius: 1.5, x: 0, y: 1)
+                        .padding(3)
+                }
+                .animation(.easeInOut(duration: 0.2), value: configuration.isOn)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
+    }
+}
+
 /// Zeile mit Schalter (nie Checkbox).
 struct ToggleRow: View {
     let title: String
@@ -138,7 +164,7 @@ struct ToggleRow: View {
                 Text(title).font(.system(size: 15, weight: .semibold))
             }
         }
-        .tint(Theme.brand)
+        .toggleStyle(BrandToggleStyle())
         .padding(.horizontal, 14)
         .frame(minHeight: 48)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))

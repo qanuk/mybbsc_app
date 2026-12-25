@@ -9,6 +9,7 @@ struct MyBBSCApp: App {
             RootView()
                 .environmentObject(store)
                 .tint(Theme.button)
+                .toggleStyle(BrandToggleStyle())
                 .preferredColorScheme(.light)
         }
     }

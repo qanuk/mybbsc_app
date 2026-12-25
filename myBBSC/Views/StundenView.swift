@@ -410,7 +410,7 @@ struct VorlagenView: View {
                         Toggle(isOn: $template.active) {
                             Text(template.name).font(.system(size: 15, weight: .semibold))
                         }
-                        .tint(Theme.brand)
+                        .toggleStyle(BrandToggleStyle())
                         ForEach(Array(template.lines.enumerated()), id: \.offset) { index, line in
                             HStack {
                                 Text("Tag \(index + 1) · \(line.start)–\(line.end) · \(line.task)").font(.system(size: 12)).foregroundStyle(Theme.muted)

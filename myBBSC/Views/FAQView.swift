@@ -56,6 +56,7 @@ struct FAQView: View {
         }
         .foregroundStyle(Theme.ink)
         .navigationTitle("FAQ")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: "Frage suchen")
     }
 }

@@ -36,6 +36,7 @@ struct StundenView: View {
             .padding(20)
         }
         .navigationTitle("Stunden")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await store.loadAll() }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

@@ -30,11 +30,19 @@ struct TermineView: View {
                 HStack(spacing: 8) {
                     filterButton("Alle", active: !onlyMine) { onlyMine = false }
                     filterButton("Meine", active: onlyMine) { onlyMine = true }
-                    Picker("Stadt", selection: $city) {
-                        ForEach(cities, id: \.self) { Text($0).tag($0) }
+                    Menu {
+                        Picker("Stadt", selection: $city) {
+                            ForEach(cities, id: \.self) { Text($0).tag($0) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(city).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 40)
                     }
-                    .pickerStyle(.menu)
-                    .tint(Theme.ink)
                     .frame(maxWidth: .infinity, minHeight: 40)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.fieldLine))
@@ -61,6 +69,7 @@ struct TermineView: View {
             .padding(20)
         }
         .navigationTitle("Termine")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await store.loadAll() }
         .onAppear { if openID == nil { openID = filtered.first?.id } }
         .sheet(item: $detail) { TerminDetailView(eventID: $0.id) }
@@ -110,14 +119,19 @@ struct EventCard: View {
                 HStack(spacing: 12) {
                     VStack(spacing: 0) {
                         Text(Fmt.weekday.string(from: event.date)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
-                        Text(Fmt.day.string(from: event.date)).font(.system(size: 17, weight: .bold))
+                        Text(Fmt.day.string(from: event.date)).font(.system(size: 16, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
-                    .frame(width: 56, height: 52)
+                    .padding(.horizontal, 4)
+                    .frame(width: 66, height: 52)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
 
                     VStack(alignment: .leading, spacing: 5) {
                         Text(event.city).font(.system(size: 16, weight: .semibold))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
                             TypeChip(type: event.type)
                             Text("\(event.departure) Uhr Abfahrt").font(.system(size: 12)).foregroundStyle(Theme.muted)
@@ -158,9 +172,11 @@ struct EventCard: View {
             .font(.system(size: 13))
             .card(.white, border: .clear, padding: 12)
 
-            FlowLayout {
-                ForEach(event.members) { member in
-                    MemberPill(member: member, isMe: member.id == myID) { onContact(member) }
+            if !event.members.isEmpty {
+                FlowLayout {
+                    ForEach(event.members) { member in
+                        MemberPill(member: member, isMe: member.id == myID) { onContact(member) }
+                    }
                 }
             }
 
@@ -168,10 +184,15 @@ struct EventCard: View {
                 ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("\(group.location.name) → \(event.end.name)").font(.system(size: 13, weight: .semibold))
-                        Text("Start \(index + 1):").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                        FlowLayout {
-                            ForEach(group.memberIDs.compactMap { event.member($0) }) { member in
-                                MemberPill(member: member, isMe: member.id == myID) { onContact(member) }
+                        let team = group.memberIDs.compactMap { event.member($0) }
+                        if team.isEmpty {
+                            Text("Start \(index + 1): noch niemand zugeordnet").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        } else {
+                            Text("Start \(index + 1):").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            FlowLayout {
+                                ForEach(team) { member in
+                                    MemberPill(member: member, isMe: member.id == myID) { onContact(member) }
+                                }
                             }
                         }
                     }

@@ -35,6 +35,7 @@ struct UrlaubView: View {
             .padding(20)
         }
         .navigationTitle("Urlaub")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showForm = true } label: { Image(systemName: "plus.circle.fill") }

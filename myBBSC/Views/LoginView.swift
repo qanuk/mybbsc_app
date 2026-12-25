@@ -5,6 +5,7 @@ struct LoginView: View {
     @EnvironmentObject var store: AppStore
     @State private var user = ""
     @State private var password = ""
+    @State private var code = ""
     @AppStorage("keepLoggedIn") private var keepLoggedIn = true
     @AppStorage("saveCredentials") private var saveCredentials = true
     @AppStorage("useMock") private var useMock = false
@@ -37,6 +38,10 @@ struct LoginView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     LabeledField(label: "Passwort", text: $password, placeholder: "Passwort", secure: true)
+                    if store.showCodeField {
+                        LabeledField(label: "Code aus der Authenticator-App (nur bei Zwei-Faktor-Anmeldung)", text: $code, placeholder: "123456", keyboard: .numberPad)
+                            .textContentType(.oneTimeCode)
+                    }
                     ToggleRow(title: "Zugangsdaten merken", isOn: $saveCredentials)
                     ToggleRow(title: "Angemeldet bleiben", isOn: $keepLoggedIn)
                     #if DEBUG
@@ -49,7 +54,10 @@ struct LoginView: View {
                     }
 
                     Button {
-                        Task { await store.login(user: user, password: password) }
+                        Task {
+                            await store.login(user: user, password: password, code: code)
+                            code = ""
+                        }
                     } label: {
                         Text(store.isBusy ? "BITTE WARTEN" : "ANMELDEN")
                             .font(.system(size: 15, weight: .semibold))

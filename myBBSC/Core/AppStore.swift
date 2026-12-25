@@ -36,13 +36,19 @@ final class AppStore: ObservableObject {
 
     // MARK: Anmeldung
 
-    func login(user: String, password: String) async {
+    /// Nach einer abgelehnten Anmeldung zeigt die Anmeldeseite das Feld für den Zwei-Faktor-Code.
+    @Published var showCodeField = false
+
+    func login(user: String, password: String, code: String = "") async {
         isBusy = true
         loginError = nil
         defer { isBusy = false }
         api = AppConfig.useMock ? MockBackend() : rest
         do {
-            let loaded = try await api.login(user: user, password: password)
+            // Wordfence nimmt den Zwei-Faktor-Code direkt hinter dem Passwort an.
+            let digits = code.filter(\.isNumber)
+            let loaded = try await api.login(user: user, password: password + digits)
+            showCodeField = false
             // Zugangsdaten nur nach erfolgreicher Anmeldung und nur im iOS-Schlüsselbund merken.
             let keepCredentials = UserDefaults.standard.object(forKey: "saveCredentials") as? Bool ?? true
             Keychain.set(keepCredentials ? user.data(using: .utf8) : nil, for: "loginUser")
@@ -53,6 +59,7 @@ final class AppStore: ObservableObject {
             await loadTimesheet()
         } catch {
             loginError = error.userMessage
+            if case APIError.http(401, _) = error { showCodeField = true }
         }
     }
 

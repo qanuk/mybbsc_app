@@ -57,6 +57,16 @@ if not body.get("data"):
     registered = s2 == 200 and any(x["attributes"]["identifier"] == bundle_id for x in b2.get("data", []))
     s3, b3 = get("/v1/apps", {"limit": 1})
     visible = s3 == 200 and bool(b3.get("data"))
+    # Ähnlich geschriebene Kennungen zeigen (nur solche mit "bbsc"), um Tippfehler zu finden
+    s4, b4 = get("/v1/bundleIds", {"limit": 200})
+    similar = sorted(x["attributes"]["identifier"] for x in b4.get("data", [])
+                     if "bbsc" in x["attributes"]["identifier"].lower()) if s4 == 200 else []
+    s5, b5 = get("/v1/apps", {"limit": 200})
+    similar_apps = sorted(x["attributes"]["bundleId"] for x in b5.get("data", [])
+                          if "bbsc" in x["attributes"]["bundleId"].lower()) if s5 == 200 else []
+    print("Registrierte Bundle-IDs mit 'bbsc': " + (", ".join(similar) or "keine"))
+    print("Apps mit 'bbsc' in der Bundle-ID: " + (", ".join(similar_apps) or "keine"))
+    print(f"Anzahl Bundle-IDs im Konto: {len(b4.get('data', [])) if s4 == 200 else '?'}, Anzahl Apps: {len(b5.get('data', [])) if s5 == 200 else '?'}")
     print(f"::error::In App Store Connect gibt es für diesen Schlüssel keine App mit der Bundle-ID {bundle_id}. "
           f"Bundle-ID registriert: {'ja' if registered else 'nein'}. "
           f"Schlüssel sieht überhaupt Apps in diesem Konto: {'ja' if visible else 'nein'}.")

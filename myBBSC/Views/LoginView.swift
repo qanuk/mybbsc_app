@@ -6,6 +6,7 @@ struct LoginView: View {
     @State private var user = ""
     @State private var password = ""
     @AppStorage("keepLoggedIn") private var keepLoggedIn = true
+    @AppStorage("saveCredentials") private var saveCredentials = true
     @AppStorage("useMock") private var useMock = false
 
     var body: some View {
@@ -36,6 +37,7 @@ struct LoginView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     LabeledField(label: "Passwort", text: $password, placeholder: "Passwort", secure: true)
+                    ToggleRow(title: "Zugangsdaten merken", isOn: $saveCredentials)
                     ToggleRow(title: "Angemeldet bleiben", isOn: $keepLoggedIn)
                     #if DEBUG
                     ToggleRow(title: "Beispieldaten verwenden (nur Test)", isOn: $useMock)
@@ -73,5 +75,16 @@ struct LoginView: View {
         }
         .ignoresSafeArea(edges: .top)
         .background(Color.white)
+        .onAppear {
+            // Gemerkte Zugangsdaten aus dem iOS-Schlüsselbund vorbelegen.
+            if user.isEmpty, let data = Keychain.get("loginUser"), let value = String(data: data, encoding: .utf8) { user = value }
+            if password.isEmpty, let data = Keychain.get("loginPassword"), let value = String(data: data, encoding: .utf8) { password = value }
+        }
+        .onChange(of: saveCredentials) { _, keep in
+            if !keep {
+                Keychain.set(nil, for: "loginUser")
+                Keychain.set(nil, for: "loginPassword")
+            }
+        }
     }
 }

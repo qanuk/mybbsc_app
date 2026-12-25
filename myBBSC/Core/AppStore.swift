@@ -43,6 +43,10 @@ final class AppStore: ObservableObject {
         api = AppConfig.useMock ? MockBackend() : rest
         do {
             let loaded = try await api.login(user: user, password: password)
+            // Zugangsdaten nur nach erfolgreicher Anmeldung und nur im iOS-Schlüsselbund merken.
+            let keepCredentials = UserDefaults.standard.object(forKey: "saveCredentials") as? Bool ?? true
+            Keychain.set(keepCredentials ? user.data(using: .utf8) : nil, for: "loginUser")
+            Keychain.set(keepCredentials ? password.data(using: .utf8) : nil, for: "loginPassword")
             events = try await api.events()
             api.remember(loaded, keep: UserDefaults.standard.object(forKey: "keepLoggedIn") as? Bool ?? true)
             profile = loaded

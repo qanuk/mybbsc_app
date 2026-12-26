@@ -151,7 +151,9 @@ struct TerminDetailView: View {
             ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
                 row("Start \(index + 1)", group.time.isEmpty ? "TBA" : "\(group.time) Uhr")
             }
-            if !event.end.name.isEmpty { row("Endlocation", event.end.name) }
+            ForEach(Array(event.ends.enumerated()), id: \.element.id) { index, location in
+                row(event.ends.count > 1 ? "Endlocation \(index + 1)" : "Endlocation", location.name)
+            }
             if !event.endFrom.isEmpty || !event.endTo.isEmpty {
                 row("Ende", [event.endFrom, event.endTo].filter { !$0.isEmpty }.joined(separator: " – ") + " Uhr")
             }
@@ -211,7 +213,7 @@ struct TerminDetailView: View {
         section("Zuordnung zu Aufgaben / Starts / Clubs (Ende)") {
             ForEach(event.starts) { group in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(group.location.name) → \(event.end.name)").font(.system(size: 14, weight: .semibold))
+                    Text(event.routeText(group)).font(.system(size: 14, weight: .semibold))
                     FlowLayout {
                         ForEach(group.memberIDs.compactMap { event.member($0) }) { member in
                             MemberPill(member: member, isMe: member.id == store.myID) { contact = ContactRef(member: member, event: event) }
@@ -234,7 +236,9 @@ struct TerminDetailView: View {
             ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
                 LocationCard(title: "Start \(index + 1)", location: group.location)
             }
-            LocationCard(title: "Ende", location: event.end)
+            ForEach(Array(event.ends.enumerated()), id: \.element.id) { index, location in
+                LocationCard(title: event.ends.count > 1 ? "Ende \(index + 1)" : "Ende", location: location)
+            }
             Text(Leitfaden.fixed.examHint).foregroundStyle(Theme.muted)
         }
         section("Abfahrt des Teams in Osnabrück") {

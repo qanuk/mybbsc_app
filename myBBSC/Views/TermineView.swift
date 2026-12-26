@@ -202,7 +202,7 @@ struct EventCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("\(group.location.name) → \(event.end.name)").font(.system(size: 13, weight: .semibold))
+                        Text(event.routeText(group)).font(.system(size: 13, weight: .semibold))
                         let team = group.memberIDs.compactMap { event.member($0) }
                         if team.isEmpty {
                             Text("Start \(index + 1): noch niemand zugeordnet").font(.system(size: 13)).foregroundStyle(Theme.muted)

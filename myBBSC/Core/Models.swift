@@ -114,6 +114,8 @@ struct StartGroup: Identifiable, Codable, Hashable {
     var location: Location
     var time: String            // Startzeit "18:00"
     var memberIDs: [Int]
+    /// Endlocation dieses Starts (pp_location), falls die Stadt mehrere hat.
+    var end: Location? = nil
 }
 
 enum EventType: String, Codable, Hashable {
@@ -159,7 +161,20 @@ struct Event: Identifiable, Codable, Hashable {
     var quotaOS: String { "\(osCount)|\(needOS)" }
     var quotaCity: String { "\(cityCount)|\(needCity)" }
     var quotaTotal: String { "\(osCount + cityCount)|\(needOS + needCity)" }
-    var route: String { starts.map(\.location.name).joined(separator: " / ") + " → " + end.name }
+    var route: String { starts.map(\.location.name).joined(separator: " / ") + (ends.isEmpty ? "" : " → " + ends.map(\.name).joined(separator: " / ")) }
+
+    /// Endlocation eines Starts: die eigene, sonst die des Termins.
+    func end(of group: StartGroup) -> Location { group.end ?? end }
+    /// "Start → Ende"; ohne bekannte Endlocation nur der Start.
+    func routeText(_ group: StartGroup) -> String {
+        let target = end(of: group).name
+        return target.isEmpty ? group.location.name : "\(group.location.name) → \(target)"
+    }
+    /// Alle Endlocations des Termins ohne Dopplungen und ohne leere Einträge.
+    var ends: [Location] {
+        var seen = Set<String>()
+        return (starts.map { end(of: $0) } + [end]).filter { !$0.name.isEmpty && seen.insert($0.name.lowercased()).inserted }
+    }
 
     func member(_ id: Int) -> Member? { members.first { $0.id == id } }
     func group(of memberID: Int) -> (index: Int, group: StartGroup)? {

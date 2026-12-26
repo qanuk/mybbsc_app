@@ -90,11 +90,25 @@ struct TermineView: View {
     }
 }
 
+/// Bier Bachelor zeigt das Bierglas aus dem WordPress-Backend (Dashicon "beer"), Cocktail Bachelor das Glas-Symbol.
+struct TypeIcon: View {
+    let type: EventType
+    var size: CGFloat = 14
+
+    var body: some View {
+        if type == .bbsc {
+            Image("bierglas").renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size)
+        } else {
+            Image(systemName: type.icon)
+        }
+    }
+}
+
 struct TypeChip: View {
     let type: EventType
 
     var body: some View {
-        Image(systemName: type.icon)
+        TypeIcon(type: type, size: 14)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: 22, height: 22)

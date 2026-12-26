@@ -80,7 +80,7 @@ struct TerminDetailView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(event.city).font(.system(size: 26, weight: .bold))
-                Label(event.type.title, systemImage: event.type.icon)
+                Label { Text(event.type.title) } icon: { TypeIcon(type: event.type, size: 15) }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.button)
                 Text(Fmt.full.string(from: event.date)).font(.system(size: 14)).foregroundStyle(Color(hex: 0x4A4D57))

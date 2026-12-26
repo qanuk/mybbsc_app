@@ -148,12 +148,16 @@ struct TerminDetailView: View {
     @ViewBuilder
     private func overview(_ event: Event) -> some View {
         VStack(spacing: 8) {
+            row("Abfahrt", Event.clock(event.departure))
+            row("Aufbau", Event.clock(event.setupTime))
+            row("1. Startzeit", Event.clock(event.firstStartTime))
             ForEach(event.starts) { group in
                 row(group.location.name, group.time.isEmpty ? "TBA" : "\(group.time) Uhr")
             }
             ForEach(event.ends) { location in
                 row("Endlocation", location.name)
             }
+            if event.ends.isEmpty { row("Endlocation", "TBA") }
             if !event.endFrom.isEmpty || !event.endTo.isEmpty {
                 row("Ende", [event.endFrom, event.endTo].filter { !$0.isEmpty }.joined(separator: " – ") + " Uhr")
             }

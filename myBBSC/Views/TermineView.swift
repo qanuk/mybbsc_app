@@ -180,11 +180,19 @@ struct EventCard: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text("Abfahrt:").foregroundStyle(Theme.muted).frame(width: 60, alignment: .leading)
-                    Text("\(event.departure) Uhr")
+                    Text("Abfahrt:").foregroundStyle(Theme.muted).frame(width: 100, alignment: .leading)
+                    Text(Event.clock(event.departure))
                 }
                 HStack(spacing: 8) {
-                    Text("Team:").foregroundStyle(Theme.muted).frame(width: 60, alignment: .leading)
+                    Text("Aufbau:").foregroundStyle(Theme.muted).frame(width: 100, alignment: .leading)
+                    Text(Event.clock(event.setupTime))
+                }
+                HStack(spacing: 8) {
+                    Text("1. Startzeit:").foregroundStyle(Theme.muted).frame(width: 100, alignment: .leading)
+                    Text(Event.clock(event.firstStartTime))
+                }
+                HStack(spacing: 8) {
+                    Text("Team:").foregroundStyle(Theme.muted).frame(width: 100, alignment: .leading)
                     QuotaPills(event: event)
                 }
             }

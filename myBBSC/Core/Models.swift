@@ -165,6 +165,13 @@ struct Event: Identifiable, Codable, Hashable {
     var quotaTotal: String { "\(osCount + cityCount)|\(needOS + needCity)" }
     var route: String { starts.map(\.location.name).joined(separator: " / ") + (ends.isEmpty ? "" : " → " + ends.map(\.name).joined(separator: " / ")) }
 
+    /// Aufbau aus dem Ablaufplan der Website (Zeile "Aufbau"), sonst leer.
+    var setupTime: String { schedule.first { $0.text == "Aufbau" }?.time ?? "" }
+    /// Früheste Startzeit aller Starts.
+    var firstStartTime: String { starts.map(\.time).filter { !$0.isEmpty }.min() ?? "" }
+    /// "18:00 Uhr" oder "TBA", wenn die Website noch keine Zeit liefert (wie im Plugin).
+    static func clock(_ time: String) -> String { time.isEmpty ? "TBA" : "\(time) Uhr" }
+
     /// Endlocation eines Starts: die eigene, sonst die des Termins.
     func end(of group: StartGroup) -> Location { group.end ?? end }
     /// "Start → Ende"; ohne bekannte Endlocation nur der Start.

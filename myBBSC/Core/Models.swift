@@ -179,10 +179,18 @@ struct Event: Identifiable, Codable, Hashable {
 
     /// Personen, die der Startlocation dieses Starts zugeordnet sind.
     func startTeam(_ group: StartGroup) -> [Member] { group.memberIDs.compactMap { member($0) } }
-    /// Personen, die einer Endlocation dieses Starts zugeordnet sind.
-    func endTeam(_ group: StartGroup) -> [Member] {
-        let names = Set(ends(of: group).map { $0.name.lowercased() })
-        return members.filter { !$0.endLocation.isEmpty && names.contains($0.endLocation.lowercased()) }
+    /// Personen an einer Endlocation. Liefert die Website die Zuordnung je Person, gilt sie.
+    /// Sonst sind es dieselben Personen wie an den Starts, die zu dieser Endlocation führen.
+    func endTeam(_ location: Location) -> [Member] {
+        let name = location.name.lowercased()
+        if members.contains(where: { !$0.endLocation.isEmpty }) {
+            return members.filter { $0.endLocation.lowercased() == name }
+        }
+        var seen = Set<Int>()
+        return starts
+            .filter { group in ends(of: group).contains { $0.name.lowercased() == name } }
+            .flatMap { startTeam($0) }
+            .filter { seen.insert($0.id).inserted }
     }
     /// Ob eine Person schon einer Start- oder Endlocation zugeordnet ist.
     func isAssigned(_ id: Int) -> Bool {

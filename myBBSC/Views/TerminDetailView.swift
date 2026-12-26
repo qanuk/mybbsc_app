@@ -192,13 +192,14 @@ struct TerminDetailView: View {
             row("Abfahrt", Event.clock(event.departure))
             row("Aufbau", Event.clock(event.setupTime))
             ForEach(event.starts) { group in
-                row(group.location.name, group.time.isEmpty ? "TBA" : "\(group.time) Uhr", icon: "pin")
+                placeRow("Start", group.location.name, icon: "pin", note: "", time: Event.clock(group.time))
             }
             ForEach(event.ends) { location in
-                row("Endlocation", location.name, icon: "diplomhut")
+                placeRow("Endlocation", location.name, icon: "diplomhut", note: "Prüfung ab: ", time: event.endFrom.isEmpty ? "" : "\(event.endFrom) Uhr")
             }
-            if event.ends.isEmpty { row("Endlocation", "TBA", icon: "diplomhut") }
-            if !event.endFrom.isEmpty { row("Prüfung ab", "\(event.endFrom) Uhr") }
+            if event.ends.isEmpty {
+                placeRow("Endlocation", "TBA", icon: "diplomhut", note: "Prüfung ab: ", time: event.endFrom.isEmpty ? "" : "\(event.endFrom) Uhr")
+            }
             HStack {
                 Text("Team").foregroundStyle(Theme.muted)
                 Spacer()
@@ -294,18 +295,20 @@ struct TerminDetailView: View {
             if event.hasUnassigned {
                 HintBox("Es sind noch nicht alle Mitarbeiter einer Aufgabe zugeordnet worden.")
             }
-            ForEach(event.starts) { group in
-                VStack(alignment: .leading, spacing: 8) {
-                    event.routeLabel(group).font(.system(size: 14, weight: .semibold))
-                    // Am Start immer Zeugnisse, dazu Scannen, wenn in Städte eingestellt. Am Ende immer Prüfungen.
-                    ForEach(event.startTeam(group)) { member in
-                        taskRow(member, task: member.roles.contains(.scan) ? "Zeugnisse, Scannen" : "Zeugnisse", icon: "pin", event: event)
-                    }
-                    ForEach(event.endTeam(group)) { member in
-                        taskRow(member, task: "Prüfungen", icon: "diplomhut", event: event)
-                    }
+            // Erst die eigene Startlocation, dann die anderen (leicht ausgegraut). Am Start immer Zeugnisse, dazu Scannen, wenn in Städte eingestellt.
+            let myStart = event.starts.contains { $0.memberIDs.contains(store.myID) }
+            ForEach(event.starts.filter { $0.memberIDs.contains(store.myID) } + event.starts.filter { !$0.memberIDs.contains(store.myID) }) { group in
+                teamBox(title: group.location.name, icon: "pin", team: event.startTeam(group), event: event,
+                        dimmed: myStart && !group.memberIDs.contains(store.myID)) { member in
+                    member.roles.contains(.scan) ? "Zeugnisse, Scannen" : "Zeugnisse"
                 }
-                .card(.white)
+            }
+            // Endlocations genauso. Die Aufgabe am Ende ist immer Prüfungen.
+            let isMine: (Location) -> Bool = { location in event.endTeam(location).contains { $0.id == store.myID } }
+            let myEnd = event.ends.contains(where: isMine)
+            ForEach(event.ends.filter(isMine) + event.ends.filter { !isMine($0) }) { location in
+                teamBox(title: location.name, icon: "diplomhut", team: event.endTeam(location), event: event,
+                        dimmed: myEnd && !isMine(location)) { _ in "Prüfungen" }
             }
             RoleLegend()
         }
@@ -353,7 +356,7 @@ struct TerminDetailView: View {
                     HStack(alignment: .top, spacing: 12) {
                         Text(item.time).font(.system(size: 14, weight: .bold))
                             .frame(width: item.time.count > 5 ? 104 : 52, alignment: .leading)
-                        Text(item.text)
+                        Text(scheduleText(item.text))
                         Spacer(minLength: 8)
                         if !item.who.isEmpty {
                             Text(item.who).foregroundStyle(Theme.muted).multilineTextAlignment(.trailing)
@@ -362,6 +365,10 @@ struct TerminDetailView: View {
                     .padding(.vertical, 10)
                     .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xECECF1)).frame(height: 1) }
                 }
+            }
+            if !event.schedule.isEmpty {
+                Text("*Abbau kann sich verzögern, damit verzögert / verringert sich auch die Pause")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
             if !event.scheduleNote.isEmpty {
                 Text("Hinweise für Start oder Endlocation: " + event.scheduleNote).foregroundStyle(Theme.muted)
@@ -426,6 +433,45 @@ struct TerminDetailView: View {
             MemberPill(member: member, isMe: member.id == store.myID) { contact = ContactRef(member: member, event: event) }
             Text(task).font(.system(size: 13)).foregroundStyle(Theme.muted)
             Spacer(minLength: 0)
+        }
+    }
+
+    /// Container einer Start- oder Endlocation mit ihren Personen und Aufgaben.
+    private func teamBox(title: String, icon: String, team: [Member], event: Event, dimmed: Bool, task: @escaping (Member) -> String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(icon).resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
+                Text(title).font(.system(size: 14, weight: .semibold))
+            }
+            ForEach(team) { member in
+                taskRow(member, task: task(member), icon: icon, event: event)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(.white)
+        .opacity(dimmed ? 0.55 : 1)
+    }
+
+    /// Zeile der Übersicht: "Start: Name" bzw. "Endlocation: Name" (Name fett), rechts die Uhrzeit fett.
+    private func placeRow(_ label: String, _ name: String, icon: String, note: String, time: String) -> some View {
+        HStack(spacing: 8) {
+            Image(icon).resizable().scaledToFit().frame(width: 18, height: 18).foregroundStyle(Theme.muted).accessibilityHidden(true)
+            (Text(label + ": ").foregroundColor(Theme.muted) + Text(name).fontWeight(.semibold))
+                .lineLimit(1).minimumScaleFactor(0.75)
+            Spacer(minLength: 8)
+            if !time.isEmpty {
+                (Text(note).foregroundColor(Theme.muted) + Text(time).font(.system(size: 15, weight: .semibold)))
+                    .lineLimit(1).layoutPriority(1)
+            }
+        }
+    }
+
+    /// Bezeichnungen im Ablaufplan der App.
+    private func scheduleText(_ text: String) -> String {
+        switch text {
+        case "Abfahrt": return "Abfahrt aus OS"
+        case "Aufbau": return "Aufbau für den Start"
+        default: return text
         }
     }
 
@@ -532,6 +578,13 @@ struct LocationCard: View {
 
 enum Contact {
     static func digits(_ phone: String) -> String { phone.filter { $0.isNumber } }
-    static func telURL(_ phone: String) -> String { "tel:+" + digits(phone) }
-    static func whatsAppURL(_ phone: String) -> String { "https://wa.me/" + digits(phone) }
+    /// Nummer mit Ländervorwahl ohne Plus: "0171 …" wird zu "49171…", "0049…" und "+49…" zu "49…".
+    static func international(_ phone: String) -> String {
+        let all = digits(phone)
+        if all.hasPrefix("00") { return String(all.dropFirst(2)) }
+        if all.hasPrefix("0") { return "49" + all.dropFirst() }
+        return all
+    }
+    static func telURL(_ phone: String) -> String { "tel:+" + international(phone) }
+    static func whatsAppURL(_ phone: String) -> String { "https://wa.me/" + international(phone) }
 }

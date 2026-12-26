@@ -87,8 +87,8 @@ enum MockData {
               starts: [StartGroup(id: 11, location: location(61, "Kneipe Muster", "Musterstraße 12", "Osnabrück", contact: "Toni Beispiel", parking: false),
                                   time: "18:00", memberIDs: ids(["Alex", "Lena", "Jonas"])),
                        StartGroup(id: 12, location: location(62, "Brauhaus Beispiel", "Beispielweg 3", "Osnabrück", contact: "Robin Muster", parking: true),
-                                  time: "18:30", memberIDs: ids(["Finn", "Mara"]))],
-              members: members(["Alex", "Lena", "Jonas", "Sara", "Finn", "Mara"], end: ["Sara": "Club Beispiel"]),
+                                  time: "18:30", memberIDs: ids(["Finn", "Mara", "Sara"]))],
+              members: members(["Alex", "Lena", "Jonas", "Sara", "Finn", "Mara"]),
               needOS: 6, needCity: 2, registered: true,
               schedule: schedule("17:00", "17:15", "18:00", "21:00", "23:00"), cars: [], scheduleNote: "", hotel: nil,
               dispoUpdated: nil, dispoChanges: nil)
@@ -127,8 +127,8 @@ enum MockData {
               starts: [StartGroup(id: 51, location: location(96, "Kneipe Demo", "Beispielplatz 2", "Essen", contact: "Charlie Beispiel", parking: true),
                                   time: "18:00", memberIDs: ids(["Alex", "Ben"])),
                        StartGroup(id: 52, location: location(97, "Brauhaus Demo", "Musterweg 11", "Essen", contact: "Jamie Muster", parking: true),
-                                  time: "18:30", memberIDs: ids(["Finn", "Kim"]))],
-              members: members(["Alex", "Sara", "Finn", "Ben", "Kim"], end: ["Sara": "Club Demo"]), needOS: 3, needCity: 5, registered: true,
+                                  time: "18:30", memberIDs: ids(["Finn", "Kim", "Sara"]))],
+              members: members(["Alex", "Sara", "Finn", "Ben", "Kim"]), needOS: 3, needCity: 5, registered: true,
               schedule: schedule("15:00", "17:15", "18:00", "21:00", "23:00"), cars: ["Auto 1 · Fahrer: Alex"], scheduleNote: "", hotel: nil,
               dispoUpdated: nil, dispoChanges: nil)
 

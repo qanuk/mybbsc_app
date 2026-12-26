@@ -457,10 +457,10 @@ struct TerminDetailView: View {
         HStack(spacing: 8) {
             Image(icon).resizable().scaledToFit().frame(width: 18, height: 18).foregroundStyle(Theme.muted).accessibilityHidden(true)
             (Text(label + ": ").foregroundColor(Theme.muted) + Text(name).fontWeight(.semibold))
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if !time.isEmpty {
-                (Text(note).foregroundColor(Theme.muted) + Text(time).font(.system(size: 15, weight: .semibold)))
+                (Text(note).font(.system(size: 13)).foregroundColor(Theme.muted) + Text(time).font(.system(size: 15, weight: .semibold)))
                     .lineLimit(1).layoutPriority(1)
             }
         }

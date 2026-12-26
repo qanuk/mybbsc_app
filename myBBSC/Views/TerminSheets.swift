@@ -69,7 +69,7 @@ struct KontaktSheet: View {
                     .buttonStyle(SecondaryButtonStyle())
                 Button {
                     if let url = URL(string: Contact.whatsAppURL(ref.member.phone)) { openURL(url) }
-                } label: { Label("WhatsApp", systemImage: "message") }
+                } label: { Label("WA", systemImage: "message") }
                     .buttonStyle(PrimaryButtonStyle())
             }
             Spacer(minLength: 0)

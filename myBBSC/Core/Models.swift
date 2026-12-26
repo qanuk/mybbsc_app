@@ -83,6 +83,9 @@ struct Member: Identifiable, Codable, Hashable {
     var residence: String?      // Wohnort aus "Meine Daten"; nil = nicht gepflegt
     var phone: String
     var roles: [Role] = []
+    /// Zuordnung aus Städte (pp_city_team), sobald die Website sie liefert.
+    var startLocation: String = ""
+    var endLocation: String = ""
 
     var name: String { first + " " + last }
     var isOS: Bool { residence == "Osnabrück" }
@@ -107,6 +110,8 @@ struct Location: Identifiable, Codable, Hashable {
     var contactPhone: String
     var mapsURL: String?
     var parking: Parking?       // nil = Schalter "Parken" in Städte aus
+    /// "Ansprechpartner" oder "Inhaber": ohne eigenen Ansprechpartner liefert die Website den Inhaber (wie in Städte).
+    var contactRole: String? = nil
 }
 
 struct StartGroup: Identifiable, Codable, Hashable {
@@ -159,6 +164,8 @@ struct Event: Identifiable, Codable, Hashable {
     /// Ist-Zahlen wie im Backend (pp_city_team ohne Fotografen), sobald die Website sie liefert.
     var countOS: Int? = nil
     var countCity: Int? = nil
+    /// Vom Mitarbeiter bestätigte Leitfaden-Abschnitte für diesen Termin (Schlüssel aus Leitfaden.sections), sobald die Website sie speichert.
+    var guideAccepted: [String]? = nil
     /// Aufbau, solange der Ablaufplan noch nicht von der Website kommt.
     var setupFallback: String? = nil
 
@@ -168,6 +175,20 @@ struct Event: Identifiable, Codable, Hashable {
     var quotaCity: String { "\(cityCount)|\(needCity)" }
     var quotaTotal: String { "\(osCount + cityCount)|\(needOS + needCity)" }
     var route: String { starts.map(\.location.name).joined(separator: " / ") + (ends.isEmpty ? "" : " → " + ends.map(\.name).joined(separator: " / ")) }
+
+    /// Personen, die der Startlocation dieses Starts zugeordnet sind.
+    func startTeam(_ group: StartGroup) -> [Member] { group.memberIDs.compactMap { member($0) } }
+    /// Personen, die einer Endlocation dieses Starts zugeordnet sind.
+    func endTeam(_ group: StartGroup) -> [Member] {
+        let names = Set(ends(of: group).map { $0.name.lowercased() })
+        return members.filter { !$0.endLocation.isEmpty && names.contains($0.endLocation.lowercased()) }
+    }
+    /// Ob eine Person schon einer Start- oder Endlocation zugeordnet ist.
+    func isAssigned(_ id: Int) -> Bool {
+        starts.contains { $0.memberIDs.contains(id) } || (member(id).map { !$0.startLocation.isEmpty || !$0.endLocation.isEmpty } ?? false)
+    }
+    /// Wie in der Dispo-Mail: Es fehlt noch mindestens eine Zuordnung.
+    var hasUnassigned: Bool { !members.isEmpty && members.contains { !isAssigned($0.id) } }
 
     /// Aufbau aus dem Ablaufplan der Website (Zeile "Aufbau"), sonst leer.
     var setupTime: String { schedule.first { $0.text == "Aufbau" }?.time ?? setupFallback ?? "" }
@@ -185,6 +206,14 @@ struct Event: Identifiable, Codable, Hashable {
         let targets = ends(of: group).map(\.name)
         return targets.isEmpty ? group.location.name : "\(group.location.name) → \(targets.joined(separator: " / "))"
     }
+    /// Route mit den Symbolen aus Städte: Pin vor der Startlocation, Diplomhut vor der Endlocation.
+    func routeLabel(_ group: StartGroup) -> Text {
+        let targets = ends(of: group).map(\.name)
+        let start = Text(Image("pin")) + Text(" " + group.location.name)
+        guard !targets.isEmpty else { return start }
+        return start + Text("  →  ") + Text(Image("diplomhut")) + Text(" " + targets.joined(separator: " / "))
+    }
+
     /// Alle Endlocations des Termins ohne Dopplungen und ohne leere Einträge.
     var ends: [Location] {
         var seen = Set<String>()
@@ -214,6 +243,8 @@ extension Member {
         residence = try c.decodeIfPresent(String.self, forKey: .residence)
         phone = try c.decodeIfPresent(String.self, forKey: .phone) ?? ""
         roles = (try? c.decode([Role].self, forKey: .roles)) ?? []
+        startLocation = try c.decodeIfPresent(String.self, forKey: .startLocation) ?? ""
+        endLocation = try c.decodeIfPresent(String.self, forKey: .endLocation) ?? ""
     }
 }
 

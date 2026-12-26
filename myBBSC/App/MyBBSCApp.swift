@@ -51,10 +51,13 @@ struct RootView: View {
 }
 
 struct MainTabs: View {
+    @EnvironmentObject private var store: AppStore
+
     var body: some View {
         TabView {
             NavigationStack { TermineView() }
                 .tabItem { Label("Termine", systemImage: "calendar") }
+                .badge(store.guideNagCount)
             NavigationStack { StundenView() }
                 .tabItem { Label("Stunden", systemImage: "clock") }
             NavigationStack { UrlaubView() }

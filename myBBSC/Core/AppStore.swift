@@ -116,6 +116,53 @@ final class AppStore: ObservableObject {
         Task { try? await api.register(eventID: eventID) }
     }
 
+    // MARK: Leitfaden bestätigen (je Person, Stadt und Event)
+
+    /// Hochgezählt bei jeder Bestätigung, damit die Ansichten neu zeichnen.
+    @Published private var guideVersion = 0
+
+    private func guideKey(_ eventID: Int) -> String { "guide-\(myID)-\(eventID)" }
+
+    /// Bestätigte Abschnitte: was die Website kennt, plus was auf diesem Gerät bestätigt wurde.
+    func guideAccepted(_ eventID: Int) -> Set<String> {
+        _ = guideVersion
+        let local = UserDefaults.standard.stringArray(forKey: guideKey(eventID)) ?? []
+        let remote = event(eventID)?.guideAccepted ?? []
+        return Set(local).union(remote)
+    }
+
+    func setGuide(_ eventID: Int, section: String, accepted: Bool) {
+        var all = guideAccepted(eventID)
+        if accepted { all.insert(section) } else { all.remove(section) }
+        let list = all.sorted()
+        UserDefaults.standard.set(list, forKey: guideKey(eventID))
+        if let index = events.firstIndex(where: { $0.id == eventID }) { events[index].guideAccepted = list }
+        guideVersion += 1
+        // Die Website speichert es, sobald sie den Endpunkt hat. Bis dahin gilt die Bestätigung auf diesem Gerät.
+        Task { try? await api.acceptGuide(eventID: eventID, sections: list) }
+    }
+
+    func guideDone(_ eventID: Int) -> Bool { guideAccepted(eventID).isSuperset(of: Leitfaden.allKeys) }
+
+    /// Eingetragene müssen den Leitfaden bestätigen, bevor sie Orte & Fahrt und Ablauf sehen.
+    func guideLocked(_ event: Event) -> Bool { event.registered && !guideDone(event.id) }
+
+    /// Erinnert wird erst, wenn die Person zugeordnet ist.
+    func guideNag(_ event: Event) -> Bool { guideLocked(event) && event.isAssigned(myID) }
+
+    var guideNagCount: Int { events.filter { guideNag($0) }.count }
+
+    /// Ordnet das Team nach den Regeln aus Städte zu und lädt die Termine neu. Liefert den Text für die Rückmeldung.
+    func autoAssign(_ eventID: Int) async -> String {
+        do {
+            let summary = try await api.autoAssign(eventID: eventID)
+            await loadAll()
+            return summary.isEmpty ? "Das Team wurde zugeordnet." : summary
+        } catch {
+            return error.userMessage
+        }
+    }
+
     func saveDispo(_ eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
         var changes: [String] = []

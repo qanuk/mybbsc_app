@@ -124,48 +124,78 @@ enum MockData {
     // MARK: FAQ (Texte aus dem myBBSC-Plugin übernehmen, hier nur der Stand aus den Mockups)
 }
 
-/// Fester Text aus der Dispo-Mail. Später ein zentral gepflegtes Feld in Städte.
+/// Texte 1:1 aus der Dispo-Mail (Vorlage in Städte), mit denselben Emojis. Später ein zentral gepflegtes Feld in Städte.
 enum Leitfaden {
-    static let lead = (title: "Wichtigste Frage beim Start",
-                       text: "Wäre ich Kunde, fänd ich das hier cool & professionell? Sichtbare Müllsäcke, offene Kisten, unordentlicher Aufbau: alles vermeiden.")
+    struct Part: Identifiable {
+        let id: String      // Schlüssel, unter dem die Bestätigung gespeichert wird
+        let title: String
+        let items: [String]
+    }
 
-    static let sections: [(title: String, items: [String])] = [
-        ("Kleidung", ["Unsere #Prost-Pulli oder T-Shirt anziehen (sonst nochmal Adrien / Daniel ansprechen)",
-                      "Alternativ: komplett schwarz (Hoodie, Jacke, Top)"]),
-        ("Technik & Material", ["Handy zum Scannen aus dem Büro mitnehmen",
-                                "SumUp geprüft und mit dem Eventhandy verbunden",
-                                "Musikbox mitnehmen, wenn es keine Musik am Start gibt"]),
-        ("Wichtige Aufgaben vor und nach dem Start", ["Kassenbuch wird durch Start-Verantwortliche VOR und NACH dem Start gepflegt: alle Zeilen, Anzahl Abendkasse, Anzahl Jutebeutel, unterer Bereich",
-                                                      "Zu jedem City-Guide einen Drink-Responsibility-Flyer herausgeben",
-                                                      "Abendkasse ist eigentlich immer möglich"]),
-        ("Aufbau & Abbau (Start + Ende)", ["Gesamtes Team baut auf und ab, jeder fasst mit an",
-                                           "Start- und Endlocation mit dem Aufbau unserer Materialien fotografieren",
-                                           "Direkt nach dem Abbau gemeinsam evaluieren und Sprachnachricht an Daniel oder Adrien"]),
-        ("Umgang mit Equipment", ["Behandelt alles so, als wäre es euer eigenes.",
-                                  "Wenn etwas klemmt (Gestänge vom Pavillon, Rückwand): nicht reißen!"]),
-        ("Goodies", ["Upseller online im Verkauf: Jutebeutel, T-Shirt, Hoodie, Patch, Diplomhut",
-                     "Auf der Packliste steht, was gekauft wurde; die Produkte seht ihr auch auf dem Scanner",
-                     "Der Gast bekommt sie proaktiv von der Person am Scanner und soll nicht nachfragen müssen"]),
-        ("Abschlussprüfung", ["Immer kreativ",
-                              "Fotowand so aufstellen, dass Gäste Selfies machen können",
-                              "Keine Fotos von Abschlussprüfungen!"])
+    /// Jeder dieser Abschnitte muss je Stadt und Event einzeln bestätigt werden.
+    static let sections: [Part] = [
+        Part(id: "kleidung", title: "👕 Kleidung", items: [
+            "Unsere #Prost-Pulli oder T-Shirt anziehen (💬 sonst nochmal Adrien / Daniel ansprechen)",
+            "Alternativ: komplett schwarz (Hoodie, Jacke, Top)",
+        ]),
+        Part(id: "technik", title: "📱 Technik & Material", items: [
+            "Handy zum Scannen aus dem Büro mitnehmen",
+            "SumUp geprüft und ist mit dem Eventhandy verbunden",
+            "Musikbox mitnehmen, wenn es keine Musik am Start gibt",
+        ]),
+        Part(id: "aufgaben", title: "❗ Wichtige Aufgaben vor und nach dem Start", items: [
+            "Kassenbuch wird durch Start Verantwortliche VOR und NACH dem Start gepflegt (ausgefüllt): bitte alle Zeilen pflegen – Anzahl Abendkasse + Anzahl Jutebeutel + unterer Bereich",
+            "Zu jedem City-Guide einen Drink-Responsibility Flyer herausgeben",
+            "Abendkasse: ist eig. immer möglich",
+        ]),
+        Part(id: "aufbau", title: "🔧 Aufbau & Abbau (Start + Ende)", items: [
+            "Gesamtes Team baut den Start Auf- & Abbau (jeder fasst mit an)",
+            "Start- und Endlocation fotografieren 📸",
+            "Nach Abbau: kurze Team-Evaluation + Sprachnachricht an Daniel",
+            "Start- und Endlocation Aufbau unserer Materialien fotografieren",
+            "Direkt nach dem Abbau gemeinsam evaluieren und Sprachnachricht an Daniel oder Adrien",
+        ]),
+        Part(id: "equipment", title: "🛠 Umgang mit Equipment", items: [
+            "Behandelt alles so, als wäre es euer eigenes.",
+            "Wenn etwas, wie das Gestänge vom Pavillon oder Rückwand, klemmt: nicht reißen!",
+        ]),
+        Part(id: "abschluesse", title: "🎓 Abschlüsse & Dauer", items: [
+            "Bachelor + Master: 5 Stunden",
+            "Doktor + Habilitation: 6 Stunden",
+            "⚠️ Achtet darauf, wann die letzten Gruppen gestartet sind → Endzeit = Startzeit + Dauer = früher nach Hause fahren",
+        ]),
+        Part(id: "goodies", title: "💰 Goodies", items: [
+            "wir haben sogenannte \"Upseller\" oder auch Gimmicks online im Verkauf",
+            "auf der Packliste steht, ob es 👜 Jutebeutel, 👕 T-Shirt, 👔 Hoodie, 👾 Patch, 🎓 Diplomhut etc. als Kauf gab",
+            "Die gekauften Produkte seht ihr auch auf dem Scanner! ⚠️ Der Gast bekommt dies Pro-Aktiv durch die Person am 📲 Scanner von uns und soll nicht nachfragen. Das ist ein Service von uns, dass sie ihre Produkte am Start bekommen",
+        ]),
+        Part(id: "pruefung", title: "📸 Abschlussprüfung", items: [
+            "IMMER kreativ",
+            "Fotowand so aufstellen, dass Gäste Selfies machen können",
+            "❌ Keine Fotos von Abschlussprüfungen!",
+        ]),
+        Part(id: "frage", title: "❗ Wichtigste Frage beim Start", items: [
+            "WÄRE ICH KUNDE - FÄND ICH DAS HIER COOL & PROFESSIONELL?",
+            "→ Sichtbare Müllsäcke? Offene Kisten? Unordentlicher Aufbau?",
+            "→ Alles vermeiden.",
+        ]),
     ]
+
+    static let allKeys: Set<String> = Set(sections.map(\.id))
 
     static let howTos: [(title: String, url: String)] = [
-        ("Kassenbuch", "https://drive.google.com/open?id=1bKKgdP9DvXolIFoJ_jHuXrRlR_E9P76S&usp=drive_fs"),
-        ("Tanken Volvo", "https://drive.google.com/open?id=1_2FRwJ9stFIDye2C0mHXSnX3LxqWxxWJ&usp=drive_fs"),
-        ("Mietwagen: Abholung", "https://drive.google.com/open?id=1aqttNtf24L8gWYG7fpYJopp88T9O1Kx9&usp=drive_fs"),
-        ("Ablaufplan für vor Ort", "https://drive.google.com/open?id=1_2Z81mZYfMfwKk1XQf1dlZT8iHgBaqYj&usp=drive_fs"),
-        ("Generell + Fotos von Starts / Ends", "https://drive.google.com/open?id=1_0nrf-GrN_yx5rswR-Blzcc61QC3jKjd&usp=drive_fs")
+        ("Kassenbuch: HowTo", "https://drive.google.com/open?id=1bKKgdP9DvXolIFoJ_jHuXrRlR_E9P76S&usp=drive_fs"),
+        ("Tanken Volvo: HowTo", "https://drive.google.com/open?id=1_2FRwJ9stFIDye2C0mHXSnX3LxqWxxWJ&usp=drive_fs"),
+        ("Mietwagen: Abholung HowTo", "https://drive.google.com/open?id=1aqttNtf24L8gWYG7fpYJopp88T9O1Kx9&usp=drive_fs"),
+        ("Ablaufplan für vor Ort: HowTo", "https://drive.google.com/open?id=1_2Z81mZYfMfwKk1XQf1dlZT8iHgBaqYj&usp=drive_fs"),
+        ("Generell + Fotos von Start / Ends: Google Drive", "https://drive.google.com/open?id=1_0nrf-GrN_yx5rswR-Blzcc61QC3jKjd&usp=drive_fs")
     ]
 
-    static let fixed = (departure: ["Abfahrt: hörsaal events, Wiesenstraße 2, Osnabrück (außer in OS, dann direkt an den Bars)",
-                                    "Abholung Autos bei Brehe: Hannoversche Str. 41, Osnabrück",
-                                    "Das bzw. die Autos stehen ab 12:00 Uhr bereit"],
-                        driving: ["Bitte nutzt Google Maps (auf allen Eventhandys installiert).",
-                                  "Ladekabel & Powerbank liegen bereit."],
-                        openingHint: "Die Uhrzeiten sind die regulären Öffnungszeiten. Wenn es nach 17 Uhr ist, öffnen die Locations nach Absprache für uns und den Aufbau früher.",
-                        examHint: "Hinweis: Die Abschlussprüfung kann auch im Raucherbereich stattfinden.",
-                        degrees: ["Bachelor + Master: 5 Stunden", "Doktor + Habilitation: 6 Stunden"],
-                        endHint: "Achtet darauf, wann die letzten Gruppen gestartet sind: Endzeit = Startzeit + Dauer = früher nach Hause fahren.")
+    static let fixed = (departure: ["🚐 Abfahrt: hörsaal events, Wiesenstraße 2, Osnabrück ausser in OS, dann direkt an den Bars",
+                                    "🚌 Abholung Autos bei Brehe: Hannoversche Str. 41, Osnabrück"],
+                        carsReady: "🅿️ Das bzw. die Autos stehen ab 12:00 Uhr bereit:",
+                        driving: ["🗺️ Bitte nutzt Google Maps (auf allen Eventhandys installiert).",
+                                  "🔋 Ladekabel & Powerbank liegen bereit."],
+                        openingHint: "⚠️ Die Uhrzeiten sind die regulären Öffnungszeiten. Wenn es nach 17 Uhr ist, öffnen die Locations nach Absprache für uns und den Aufbau früher.",
+                        examHint: "Hinweis: Die Abschlussprüfung kann auch im Raucherbereich stattfinden.")
 }

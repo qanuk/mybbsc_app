@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DetailTab: Int, CaseIterable, Identifiable {
-    case uebersicht, team, orte, ablauf, leitfaden
+    case uebersicht, leitfaden, team, orte, ablauf
 
     var id: Int { rawValue }
     var title: String {
@@ -15,6 +15,8 @@ enum DetailTab: Int, CaseIterable, Identifiable {
     }
     var previous: DetailTab? { DetailTab(rawValue: rawValue - 1) }
     var next: DetailTab? { DetailTab(rawValue: rawValue + 1) }
+    /// Diese Reiter sieht ein eingetragener Mitarbeiter erst, wenn der Leitfaden bestätigt ist.
+    var needsGuide: Bool { self == .orte || self == .ablauf }
 }
 
 /// Termin mit fünf Reitern. Inhalt entspricht der bisherigen Dispo-Mail.
@@ -29,6 +31,10 @@ struct TerminDetailView: View {
     @State private var showJoin = false
     @State private var showDispo = false
     @State private var showMessage = false
+    @State private var confirmAssign = false
+    @State private var guideHint = false
+    @State private var assigning = false
+    @State private var assignResult: String?
     @State private var newEntry: HourEntry?
 
     var body: some View {
@@ -43,7 +49,7 @@ struct TerminDetailView: View {
                         case .team: team(event)
                         case .orte: places(event)
                         case .ablauf: schedule(event)
-                        case .leitfaden: guide
+                        case .leitfaden: guide(event)
                         }
                     }
                     .font(.system(size: 14))
@@ -99,11 +105,31 @@ struct TerminDetailView: View {
         .padding(.top, 24)
     }
 
+    /// Ob der Reiter für diesen Termin noch gesperrt ist.
+    private func isLocked(_ item: DetailTab) -> Bool {
+        guard item.needsGuide, let event = store.event(eventID) else { return false }
+        return store.guideLocked(event)
+    }
+
+    private func select(_ item: DetailTab) {
+        if isLocked(item) {
+            guideHint = true
+            tab = .leitfaden
+        } else {
+            tab = item
+        }
+    }
+
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(DetailTab.allCases) { item in
-                Button { tab = item } label: {
-                    Text(item.title)
+                Button { select(item) } label: {
+                    HStack(spacing: 3) {
+                        if isLocked(item) {
+                            Image(systemName: "lock.fill").font(.system(size: 9)).accessibilityLabel("Gesperrt")
+                        }
+                        Text(item.title)
+                    }
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize()
@@ -130,10 +156,19 @@ struct TerminDetailView: View {
             }
             Spacer()
             if let next = tab.next {
-                Button { tab = next } label: {
-                    HStack(spacing: 4) { Text(next.title); Image(systemName: "chevron.right") }
+                // Vom Leitfaden geht es erst weiter, wenn jeder Abschnitt bestätigt ist.
+                let blocked = isLocked(next) || (tab == .leitfaden && (store.event(eventID).map { store.guideLocked($0) } ?? false))
+                Button {
+                    if blocked { guideHint = true; tab = .leitfaden } else { tab = next }
+                } label: {
+                    HStack(spacing: 4) {
+                        if blocked { Image(systemName: "lock.fill").font(.system(size: 10)) }
+                        Text(next.title)
+                        Image(systemName: "chevron.right")
+                    }
                 }
-                .accessibilityLabel("Nächster Reiter: \(next.title)")
+                .opacity(blocked ? 0.45 : 1)
+                .accessibilityLabel(blocked ? "Nächster Reiter gesperrt, bitte zuerst den Leitfaden bestätigen" : "Nächster Reiter: \(next.title)")
             }
         }
         .font(.system(size: 13, weight: .semibold))
@@ -147,20 +182,23 @@ struct TerminDetailView: View {
 
     @ViewBuilder
     private func overview(_ event: Event) -> some View {
+        if store.guideNag(event) {
+            Button { tab = .leitfaden } label: {
+                HintBox("📋 Leitfaden noch nicht bestätigt. Bitte jeden Abschnitt bestätigen, dann siehst du Orte & Fahrt und den Ablauf.")
+            }
+            .buttonStyle(.plain)
+        }
         VStack(spacing: 8) {
             row("Abfahrt", Event.clock(event.departure))
             row("Aufbau", Event.clock(event.setupTime))
-            row("1. Startzeit", Event.clock(event.firstStartTime))
             ForEach(event.starts) { group in
-                row(group.location.name, group.time.isEmpty ? "TBA" : "\(group.time) Uhr")
+                row(group.location.name, group.time.isEmpty ? "TBA" : "\(group.time) Uhr", icon: "pin")
             }
             ForEach(event.ends) { location in
-                row("Endlocation", location.name)
+                row("Endlocation", location.name, icon: "diplomhut")
             }
-            if event.ends.isEmpty { row("Endlocation", "TBA") }
-            if !event.endFrom.isEmpty || !event.endTo.isEmpty {
-                row("Ende", [event.endFrom, event.endTo].filter { !$0.isEmpty }.joined(separator: " – ") + " Uhr")
-            }
+            if event.ends.isEmpty { row("Endlocation", "TBA", icon: "diplomhut") }
+            if !event.endFrom.isEmpty { row("Prüfung ab", "\(event.endFrom) Uhr") }
             HStack {
                 Text("Team").foregroundStyle(Theme.muted)
                 Spacer()
@@ -184,10 +222,10 @@ struct TerminDetailView: View {
 
         // Hotel nur, wenn wirklich gebucht
         if let hotel = event.hotel {
-            section("Hotel (gebucht)") { Text(hotel) }
+            section("🛌 Hotel") { Text(hotel) }
         }
 
-        section("Nach dem Event") {
+        section("⏰ Nach dem Event") {
             Text("Stunden im System eintragen (gilt für alle, die Systemzugang haben).")
             Button {
                 var entry = store.newEntry(on: event.date)
@@ -207,21 +245,60 @@ struct TerminDetailView: View {
 
     @ViewBuilder
     private func team(_ event: Event) -> some View {
-        section("Team für \(event.city)") {
+        section("🚀 Team für \(event.city)") {
             FlowLayout {
                 ForEach(event.members) { member in
                     MemberPill(member: member, isMe: member.id == store.myID) { contact = ContactRef(member: member, event: event) }
                 }
             }
         }
-        section("Zuordnung zu Aufgaben / Starts / Clubs (Ende)") {
+        section("📲✏️ Zuordnung zu Aufgaben / Starts / Clubs (Ende)") {
+            if store.isAdmin {
+                Button {
+                    confirmAssign = true
+                } label: {
+                    HStack(spacing: 8) {
+                        if assigning { ProgressView() }
+                        Text("Automatisch zuordnen").font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.fieldLine))
+                }
+                .buttonStyle(.plain)
+                .disabled(assigning)
+                .confirmationDialog("Team automatisch zuordnen?", isPresented: $confirmAssign, titleVisibility: .visible) {
+                    Button("Zuordnen und speichern") {
+                        assigning = true
+                        Task {
+                            assignResult = await store.autoAssign(event.id)
+                            assigning = false
+                        }
+                    }
+                    Button("Abbrechen", role: .cancel) {}
+                } message: {
+                    Text("Verantwortung, Fahrer samt Auto, Anreise am Vortag und Start-/Endlocation werden nach den Regeln aus Städte gesetzt. Bestehende Zuordnungen werden überschrieben.")
+                }
+                .alert("Automatisch zuordnen", isPresented: Binding(get: { assignResult != nil }, set: { if !$0 { assignResult = nil } })) {
+                    Button("OK") { assignResult = nil }
+                } message: {
+                    Text(assignResult ?? "")
+                }
+            }
+            if event.hasUnassigned {
+                HintBox("Es sind noch nicht alle Mitarbeiter einer Aufgabe zugeordnet worden.")
+            }
             ForEach(event.starts) { group in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(event.routeText(group)).font(.system(size: 14, weight: .semibold))
-                    FlowLayout {
-                        ForEach(group.memberIDs.compactMap { event.member($0) }) { member in
-                            MemberPill(member: member, isMe: member.id == store.myID) { contact = ContactRef(member: member, event: event) }
-                        }
+                    event.routeLabel(group).font(.system(size: 14, weight: .semibold))
+                    // Am Start immer Zeugnisse, dazu Scannen, wenn in Städte eingestellt. Am Ende immer Prüfungen.
+                    ForEach(event.startTeam(group)) { member in
+                        taskRow(member, task: member.roles.contains(.scan) ? "Zeugnisse, Scannen" : "Zeugnisse", icon: "pin", event: event)
+                    }
+                    ForEach(event.endTeam(group)) { member in
+                        taskRow(member, task: "Prüfungen", icon: "diplomhut", event: event)
                     }
                 }
                 .card(.white)
@@ -235,18 +312,19 @@ struct TerminDetailView: View {
 
     @ViewBuilder
     private func places(_ event: Event) -> some View {
-        section("Adressen & Hinweise") {
+        section("📍 Adressen & Hinweise") {
             HintBox(Leitfaden.fixed.openingHint)
             ForEach(event.starts) { group in
-                LocationCard(title: "Startlocation", location: group.location)
+                LocationCard(title: "Startlocation", icon: "pin", location: group.location)
             }
             ForEach(event.ends) { location in
-                LocationCard(title: "Endlocation", location: location)
+                LocationCard(title: "Endlocation", icon: "diplomhut", location: location)
             }
             Text(Leitfaden.fixed.examHint).foregroundStyle(Theme.muted)
         }
-        section("Abfahrt des Teams in Osnabrück") {
+        section("🚗 Abfahrt des Teams in Osnabrück") {
             bullets(Leitfaden.fixed.departure)
+            if !event.cars.isEmpty { Text(Leitfaden.fixed.carsReady) }
             if !event.cars.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(event.cars, id: \.self) { car in Label(car, systemImage: "car") }
@@ -261,7 +339,7 @@ struct TerminDetailView: View {
 
     @ViewBuilder
     private func schedule(_ event: Event) -> some View {
-        section("Ablaufplan") {
+        section("🕒 Ablaufplan") {
             VStack(spacing: 0) {
                 ForEach(event.schedule) { item in
                     HStack(alignment: .top, spacing: 12) {
@@ -281,26 +359,37 @@ struct TerminDetailView: View {
                 Text("Hinweise für Start oder Endlocation: " + event.scheduleNote).foregroundStyle(Theme.muted)
             }
         }
-        section("Abschlüsse & Dauer") {
-            bullets(Leitfaden.fixed.degrees)
-            HintBox(Leitfaden.fixed.endHint)
-        }
     }
 
     // MARK: Leitfaden
 
     @ViewBuilder
-    private var guide: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Leitfaden.lead.title).font(.system(size: 15, weight: .bold))
-            Text(Leitfaden.lead.text)
-        }
-        .card(Theme.brand.opacity(0.08), border: Theme.brand.opacity(0.3))
+    private func guide(_ event: Event) -> some View {
+        let accepted = store.guideAccepted(event.id)
+        let open = Leitfaden.sections.filter { !accepted.contains($0.id) }.count
 
-        ForEach(Leitfaden.sections, id: \.title) { part in
-            section(part.title) { bullets(part.items) }
+        if event.registered {
+            if open > 0 {
+                HintBox(guideHint
+                        ? "🔒 Orte & Fahrt und Ablauf sind gesperrt, bis du jeden Abschnitt bestätigt hast. Noch offen: \(open) von \(Leitfaden.sections.count)."
+                        : "📋 Bitte jeden Abschnitt lesen und bestätigen. Noch offen: \(open) von \(Leitfaden.sections.count).")
+            } else {
+                Text("✅ Leitfaden bestätigt.").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.button)
+            }
         }
-        section("How-Tos & Fotos") {
+
+        ForEach(Leitfaden.sections) { part in
+            section(part.title) {
+                bullets(part.items)
+                if event.registered {
+                    ToggleRow(title: "Gelesen und akzeptiert", isOn: Binding(
+                        get: { store.guideAccepted(event.id).contains(part.id) },
+                        set: { store.setGuide(event.id, section: part.id, accepted: $0) }
+                    ))
+                }
+            }
+        }
+        section("📚 How-Tos & Fotos von vorherigen Starts / Ende") {
             ForEach(Leitfaden.howTos, id: \.title) { item in
                 Button {
                     if let url = URL(string: item.url) { openURL(url) }
@@ -322,8 +411,21 @@ struct TerminDetailView: View {
 
     // MARK: Bausteine
 
-    private func row(_ label: String, _ value: String) -> some View {
+    /// Eine Person mit ihrer Aufgabe: Pin = Startlocation, Diplomhut = Endlocation.
+    private func taskRow(_ member: Member, task: String, icon: String, event: Event) -> some View {
+        HStack(spacing: 8) {
+            Image(icon).resizable().scaledToFit().frame(width: 16, height: 16).foregroundStyle(Theme.muted).accessibilityHidden(true)
+            MemberPill(member: member, isMe: member.id == store.myID) { contact = ContactRef(member: member, event: event) }
+            Text(task).font(.system(size: 13)).foregroundStyle(Theme.muted)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func row(_ label: String, _ value: String, icon: String? = nil) -> some View {
         HStack {
+            if let icon {
+                Image(icon).resizable().scaledToFit().frame(width: 18, height: 18).foregroundStyle(Theme.muted).accessibilityHidden(true)
+            }
             Text(label).foregroundStyle(Theme.muted)
             Spacer()
             Text(value).font(.system(size: 15, weight: .semibold))
@@ -352,25 +454,38 @@ struct TerminDetailView: View {
 /// Location mit Adresse, Ansprechpartner und Parken (nur wenn in Städte gepflegt).
 struct LocationCard: View {
     let title: String
+    var icon: String? = nil
     let location: Location
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 12)).foregroundStyle(Theme.muted)
+            HStack(spacing: 4) {
+                if let icon {
+                    Image(icon).resizable().scaledToFit().frame(width: 16, height: 16).accessibilityHidden(true)
+                }
+                Text(title).font(.system(size: 12))
+            }
+            .foregroundStyle(Theme.muted)
             Text(location.name).font(.system(size: 15, weight: .semibold))
             Text(location.address)
             Text("Öffnungszeit: " + location.openingHours).foregroundStyle(Theme.muted)
-            Text("Ansprechpartner: " + location.contactName)
-            Text(location.contactPhone).fontWeight(.semibold)
+            if !location.contactName.isEmpty {
+                Text((location.contactRole ?? "Ansprechpartner") + ": " + location.contactName)
+            }
+            if !location.contactPhone.isEmpty {
+                Text(location.contactPhone).fontWeight(.semibold)
+            }
 
             HStack(spacing: 8) {
                 Button { open(location.mapsURL) } label: { Label("Karte", systemImage: "mappin.and.ellipse").frame(maxWidth: .infinity) }
                     .buttonStyle(SmallButtonStyle())
-                Button { open(Contact.telURL(location.contactPhone)) } label: { Label("Anrufen", systemImage: "phone").frame(maxWidth: .infinity) }
-                    .buttonStyle(SmallButtonStyle())
-                Button { open(Contact.whatsAppURL(location.contactPhone)) } label: { Label("WhatsApp", systemImage: "message").frame(maxWidth: .infinity) }
-                    .buttonStyle(SmallButtonStyle(filled: true))
+                if !location.contactPhone.isEmpty {
+                    Button { open(Contact.telURL(location.contactPhone)) } label: { Label("Anrufen", systemImage: "phone").frame(maxWidth: .infinity) }
+                        .buttonStyle(SmallButtonStyle())
+                    Button { open(Contact.whatsAppURL(location.contactPhone)) } label: { Label("WA", systemImage: "message").frame(maxWidth: .infinity) }
+                        .buttonStyle(SmallButtonStyle(filled: true))
+                }
             }
             .padding(.top, 4)
 

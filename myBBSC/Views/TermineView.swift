@@ -27,6 +27,9 @@ struct TermineView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if let notice = store.notice { HintBox(notice) }
+                if store.guideNagCount > 0 {
+                    HintBox("📋 Leitfaden noch nicht bestätigt: " + store.events.filter { store.guideNag($0) }.map(\.city).joined(separator: ", ") + ". Bitte im Termin unter Leitfaden jeden Abschnitt bestätigen.")
+                }
                 HStack(spacing: 8) {
                     filterButton("Alle", active: !onlyMine) { onlyMine = false }
                     filterButton("Meine", active: onlyMine) { onlyMine = true }
@@ -210,7 +213,7 @@ struct EventCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(event.starts) { group in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(event.routeText(group)).font(.system(size: 13, weight: .semibold))
+                        event.routeLabel(group).font(.system(size: 13, weight: .semibold))
                         let team = group.memberIDs.compactMap { event.member($0) }
                         if !team.isEmpty {
                             FlowLayout {

@@ -52,6 +52,10 @@ protocol Backend {
     func requestRegistrationType(_ type: String, message: String) async throws
     func sendMessage(eventID: Int, title: String, body: String, whatsapp: Bool) async throws
     func saveDispo(eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) async throws
+    /// Team automatisch zuordnen nach den Regeln aus Städte ("Automatisch zuordnen" im Stadt-Slider). Liefert die Zusammenfassung.
+    func autoAssign(eventID: Int) async throws -> String
+    /// Speichert die bestätigten Leitfaden-Abschnitte je Person, Stadt und Event.
+    func acceptGuide(eventID: Int, sections: [String]) async throws
     func registerDevice(token: String) async throws
     /// Gespeicherte Anmeldung ("Angemeldet bleiben"), falls vorhanden.
     func restoreSession() -> Profile?
@@ -73,6 +77,8 @@ struct MockBackend: Backend {
     func requestRegistrationType(_ type: String, message: String) async throws {}
     func sendMessage(eventID: Int, title: String, body: String, whatsapp: Bool) async throws {}
     func saveDispo(eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) async throws {}
+    func autoAssign(eventID: Int) async throws -> String { "Beispieldaten: keine Zuordnung geändert." }
+    func acceptGuide(eventID: Int, sections: [String]) async throws {}
     func registerDevice(token: String) async throws {}
     func restoreSession() -> Profile? { nil }
     func remember(_ profile: Profile, keep: Bool) {}
@@ -216,6 +222,17 @@ final class RestBackend: Backend {
         struct Payload: Encodable { let title: String; let body: String; let whatsapp: Bool }
         let _: Empty = try await call("POST", "mybbsc/v1/events/\(eventID)/message", body: Payload(title: title, body: body, whatsapp: whatsapp))
     }
+    func autoAssign(eventID: Int) async throws -> String {
+        struct Reply: Decodable { let summary: String? }
+        let result: Reply = try await call("POST", "mybbsc/v1/events/\(eventID)/auto-assign")
+        return result.summary ?? ""
+    }
+
+    func acceptGuide(eventID: Int, sections: [String]) async throws {
+        struct Payload: Encodable { let sections: [String] }
+        let _: Empty = try await call("POST", "mybbsc/v1/events/\(eventID)/guide", body: Payload(sections: sections))
+    }
+
     func saveDispo(eventID: Int, dispo: Dispo, push: Bool, email: Bool, whatsapp: Bool) async throws {
         struct Payload: Encodable { let dispo: Dispo; let push: Bool; let email: Bool; let whatsapp: Bool }
         let _: Empty = try await call("POST", "mybbsc/v1/events/\(eventID)/dispo", body: Payload(dispo: dispo, push: push, email: email, whatsapp: whatsapp))

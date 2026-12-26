@@ -315,9 +315,7 @@ struct MemberPill: View {
             HStack(spacing: 5) {
                 Text(member.name.trimmingCharacters(in: .whitespaces)).lineLimit(1).font(.system(size: 12, weight: isMe ? .bold : .medium))
                 ForEach(member.roles, id: \.self) { role in
-                    Image(systemName: role.icon)
-                        .font(.system(size: 10, weight: .semibold))
-                        .accessibilityLabel(role.label)
+                    RoleIcon(role: role, size: 13)
                 }
             }
             .foregroundStyle(member.residence == nil ? Theme.greyPillText : Color.white)
@@ -333,12 +331,24 @@ struct MemberPill: View {
     }
 }
 
+/// Rollen-Symbol als Dashicon aus WordPress (Vorlage: Slider des Teammitglieds in Städte).
+struct RoleIcon: View {
+    let role: Role
+    var size: CGFloat = 14
+
+    var body: some View {
+        Image(role.icon).renderingMode(.template).resizable().scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityLabel(role.label)
+    }
+}
+
 struct RoleLegend: View {
     var body: some View {
         HStack(spacing: 12) {
             ForEach(Role.allCases, id: \.self) { role in
                 HStack(spacing: 4) {
-                    Image(systemName: role.icon).font(.system(size: 10, weight: .semibold))
+                    RoleIcon(role: role, size: 13)
                     Text(role.label)
                 }
             }

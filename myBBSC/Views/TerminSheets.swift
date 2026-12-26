@@ -42,7 +42,7 @@ struct KontaktSheet: View {
                           background: ref.member.pillColor,
                           foreground: ref.member.residence == nil ? Theme.greyPillText : .white)
                 ForEach(ref.member.roles, id: \.self) { role in
-                    Label(role.label, systemImage: role.icon)
+                    Label { Text(role.label) } icon: { RoleIcon(role: role, size: 14) }
                         .font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)

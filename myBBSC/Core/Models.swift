@@ -69,9 +69,10 @@ enum Role: String, Codable, CaseIterable, Hashable {
     }
     var icon: String {
         switch self {
-        case .scan: return "qrcode.viewfinder"
-        case .lead: return "star"
-        case .car: return "car"
+        // Dashicons aus WordPress, wie im Slider des Teammitglieds in Städte
+        case .scan: return "smartphone"
+        case .lead: return "diplomhut"
+        case .car: return "auto"
         }
     }
 }
@@ -209,9 +210,9 @@ struct Event: Identifiable, Codable, Hashable {
     /// Route mit den Symbolen aus Städte: Pin vor der Startlocation, Diplomhut vor der Endlocation.
     func routeLabel(_ group: StartGroup) -> Text {
         let targets = ends(of: group).map(\.name)
-        let start = Text(Image("pin")) + Text(" " + group.location.name)
+        let start = Text(Image("pin")).baselineOffset(-4) + Text(" " + group.location.name)
         guard !targets.isEmpty else { return start }
-        return start + Text("  →  ") + Text(Image("diplomhut")) + Text(" " + targets.joined(separator: " / "))
+        return start + Text("  →  ") + Text(Image("diplomhut")).baselineOffset(-4) + Text(" " + targets.joined(separator: " / "))
     }
 
     /// Alle Endlocations des Termins ohne Dopplungen und ohne leere Einträge.

@@ -222,7 +222,11 @@ struct TerminDetailView: View {
 
         // Hotel nur, wenn wirklich gebucht
         if let hotel = event.hotel {
-            section("🛌 Hotel") { Text(hotel) }
+            section("🛌 Hotel") {
+                Label { Text(hotel) } icon: {
+                    Image("laden").renderingMode(.template).resizable().scaledToFit().frame(width: 16, height: 16)
+                }
+            }
         }
 
         section("⏰ Nach dem Event") {
@@ -327,7 +331,11 @@ struct TerminDetailView: View {
             if !event.cars.isEmpty { Text(Leitfaden.fixed.carsReady) }
             if !event.cars.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(event.cars, id: \.self) { car in Label(car, systemImage: "car") }
+                    ForEach(event.cars, id: \.self) { car in
+                        Label { Text(car) } icon: {
+                            Image("auto").renderingMode(.template).resizable().scaledToFit().frame(width: 16, height: 16)
+                        }
+                    }
                 }
                 .card(.white)
             }

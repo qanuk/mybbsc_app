@@ -116,7 +116,7 @@ struct StartGroup: Identifiable, Codable, Hashable {
     var memberIDs: [Int]
     /// Endlocation dieses Starts (pp_location), falls die Stadt mehrere hat.
     var end: Location? = nil
-    /// Mehrere Endlocations zu einem Start (z. B. Oldenburg), ergänzt aus der Städte-Schnittstelle.
+    /// Mehrere Endlocations zu einem Start, falls die Website sie als Liste liefert.
     var ends: [Location]? = nil
 }
 

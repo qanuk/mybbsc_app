@@ -1,9 +1,14 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct MyBBSCApp: App {
     @StateObject private var store = AppStore()
     @StateObject private var lock = AppLock()
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
+    }
 
     var body: some Scene {
         WindowGroup {

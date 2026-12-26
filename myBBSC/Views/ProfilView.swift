@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfilView: View {
     @EnvironmentObject var store: AppStore
     @AppStorage("faceIDLock") private var faceIDLock = true
+    @AppStorage("departureReminder") private var departureReminder = true
     @State private var draft = MockData.profile
     @State private var showType = false
     @State private var saved = false
@@ -46,6 +47,9 @@ struct ProfilView: View {
                         Button("Ändern") { showType = true }.buttonStyle(SmallButtonStyle())
                     }
                     .card(padding: 12)
+
+                    ToggleRow(title: "Erinnerung 24 Std. vor Abfahrt", icon: "bell", isOn: $departureReminder)
+                        .onChange(of: departureReminder) { _, _ in Reminders.sync(store.events) }
 
                     if AppLock.available {
                         ToggleRow(title: "Mit \(AppLock.methodName) entsperren", icon: "faceid", isOn: $faceIDLock)

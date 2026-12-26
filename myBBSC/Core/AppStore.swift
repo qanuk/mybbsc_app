@@ -4,7 +4,9 @@ import SwiftUI
 @MainActor
 final class AppStore: ObservableObject {
     @Published var profile: Profile?
-    @Published var events: [Event] = []
+    @Published var events: [Event] = [] {
+        didSet { Reminders.sync(events) }
+    }
     @Published var hours: [HourEntry] = []
     @Published var templates: [HourTemplate] = []
     @Published var vacations: [VacationRequest] = []

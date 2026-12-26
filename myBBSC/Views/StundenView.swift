@@ -22,6 +22,7 @@ struct StundenView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let notice = store.notice { HintBox(notice) }
                 Picker("Ansicht", selection: $mode) {
                     ForEach(HoursMode.allCases) { Text($0.rawValue).tag($0) }
                 }

@@ -122,19 +122,6 @@ enum MockData {
     ]
 
     // MARK: FAQ (Texte aus dem myBBSC-Plugin übernehmen, hier nur der Stand aus den Mockups)
-
-    static let faq: [FAQSection] = [
-        FAQSection(title: "Anmeldung & Datev", items: [
-            FAQItem(question: "Anmeldung bei Datev", answer: "Die Anmeldung passiert über Datev und wird von Adrien und Daniel angestoßen. Du bekommst einen Link, halte Sozialversicherungsnummer und Krankenkasse bereit. Privat versichert? Bitte E-Mail an info@hoersaal-events.de."),
-            FAQItem(question: "Warum zahle ich Steuern (Steuerklasse 6)?", answer: "[Antwort aus myBBSC]"),
-            FAQItem(question: "Welche Anmeldearten gibt es?", answer: "[Antwort aus myBBSC]")]),
-        FAQSection(title: "Gehalt & Abrechnung", items: [
-            FAQItem(question: "Wann wird das Gehalt ausgezahlt?", answer: "[Antwort aus myBBSC]"),
-            FAQItem(question: "Wo kann ich meine Lohnabrechnung abrufen?", answer: "[Antwort aus myBBSC]"),
-            FAQItem(question: "Warum habe ich kein Gehalt erhalten?", answer: "[Antwort aus myBBSC]")]),
-        FAQSection(title: "Stundenbuchung", items: [
-            FAQItem(question: "Bis wann muss ich meine Stunden eintragen?", answer: "[Antwort aus myBBSC]")])
-    ]
 }
 
 /// Fester Text aus der Dispo-Mail. Später ein zentral gepflegtes Feld in Städte.

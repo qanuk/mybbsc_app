@@ -11,6 +11,7 @@ struct UrlaubView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let notice = store.notice { HintBox(notice) }
                 HStack(spacing: 8) {
                     StatTile(label: "Anspruch", value: "\(total)")
                     StatTile(label: "Genommen", value: "\(taken)")

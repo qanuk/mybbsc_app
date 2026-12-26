@@ -15,9 +15,16 @@ struct FAQView: View {
         }
     }
 
+    /// Fett und Links aus dem Text (Markdown), Zeilenumbrüche bleiben erhalten.
+    private static func formatted(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text(FAQContent.intro).font(.system(size: 14)).foregroundStyle(Theme.muted)
                 ForEach(sections) { section in
                     SectionLabel(section.title).padding(.top, 4)
                     VStack(spacing: 0) {
@@ -38,7 +45,7 @@ struct FAQView: View {
                                 }
                                 .buttonStyle(.plain)
                                 if openID == item.id {
-                                    Text(item.answer).font(.system(size: 14)).foregroundStyle(Color(hex: 0x4A4D57))
+                                    Text(Self.formatted(item.answer)).font(.system(size: 14)).foregroundStyle(Color(hex: 0x4A4D57)).tint(Theme.button)
                                 }
                             }
                             .padding(14)

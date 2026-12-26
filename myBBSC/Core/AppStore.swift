@@ -14,7 +14,7 @@ final class AppStore: ObservableObject {
     @Published var loginError: String?
     @Published var isBusy = false
 
-    let faq: [FAQSection] = MockData.faq
+    let faq: [FAQSection] = FAQContent.sections
     /// Arbeitsorte und Aufgaben kommen aus Q Timesheet. Ohne Schnittstelle bleiben die Listen leer.
     @Published var places: [String] = []
     @Published var tasks: [String] = []

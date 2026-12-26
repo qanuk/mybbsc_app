@@ -267,8 +267,8 @@ struct HourDefaults: Codable, Hashable {
     var pause = 1.5
     var travel = 0.0
     var driver = false
-    var place = "Osnabrück"
-    var task = "Gruppenführung"
+    var place = ""
+    var task = ""
     var note = ""
 }
 

@@ -45,6 +45,8 @@ protocol Backend {
     func saveHour(_ entry: HourEntry) async throws
     func lockMonth(year: Int, month: Int) async throws
     func vacations() async throws -> [VacationRequest]
+    /// Arbeitsorte und Aufgaben aus Q Timesheet (qts_job_sites, qts_tasks).
+    func options() async throws -> HourOptions
     func requestVacation(_ request: VacationRequest) async throws
     func saveProfile(_ profile: Profile) async throws
     func requestRegistrationType(_ type: String, message: String) async throws
@@ -65,6 +67,7 @@ struct MockBackend: Backend {
     func saveHour(_ entry: HourEntry) async throws {}
     func lockMonth(year: Int, month: Int) async throws {}
     func vacations() async throws -> [VacationRequest] { MockData.vacations }
+    func options() async throws -> HourOptions { HourOptions(places: ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"], tasks: ["Büro", "Einlass", "Gruppenführung", "Merch"]) }
     func requestVacation(_ request: VacationRequest) async throws {}
     func saveProfile(_ profile: Profile) async throws {}
     func requestRegistrationType(_ type: String, message: String) async throws {}
@@ -74,6 +77,12 @@ struct MockBackend: Backend {
     func restoreSession() -> Profile? { nil }
     func remember(_ profile: Profile, keep: Bool) {}
     func signOut() {}
+}
+
+/// Auswahllisten für die Stundenerfassung, kommen von der Website.
+struct HourOptions: Codable {
+    var places: [String]
+    var tasks: [String]
 }
 
 enum APIError: Error {
@@ -193,6 +202,7 @@ final class RestBackend: Backend {
         let _: Empty = try await call("POST", "qts/v1/hours/lock", body: ["year": year, "month": month])
     }
     func vacations() async throws -> [VacationRequest] { try await call("GET", "qts/v1/vacation") }
+    func options() async throws -> HourOptions { try await call("GET", "qts/v1/options") }
     func requestVacation(_ request: VacationRequest) async throws {
         let _: Empty = try await call("POST", "qts/v1/vacation", body: request)
     }

@@ -186,7 +186,6 @@ struct TerminDetailView: View {
             Button {
                 var entry = store.newEntry(on: event.date)
                 entry.place = event.city
-                entry.task = "Einlass"
                 newEntry = entry
             } label: { Label("Stunden eintragen", systemImage: "clock") }
                 .buttonStyle(SmallButtonStyle(filled: true))

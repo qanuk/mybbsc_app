@@ -330,7 +330,8 @@ struct MenuField: View {
                 }
             } label: {
                 HStack {
-                    Text(selection).font(.system(size: 16)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(selection.isEmpty ? (options.isEmpty ? "Keine Auswahl geladen" : "Bitte wählen") : selection)
+                        .font(.system(size: 16)).foregroundStyle(selection.isEmpty ? Theme.muted : Theme.ink).lineLimit(1)
                     Spacer()
                     Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
                 }
@@ -339,6 +340,7 @@ struct MenuField: View {
                 .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.fieldLine))
             }
+            .disabled(options.isEmpty)
         }
     }
 }

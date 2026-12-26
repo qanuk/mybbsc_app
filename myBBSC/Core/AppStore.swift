@@ -6,15 +6,16 @@ final class AppStore: ObservableObject {
     @Published var profile: Profile?
     @Published var events: [Event] = []
     @Published var hours: [HourEntry] = []
-    @Published var templates: [HourTemplate] = MockData.templates
+    @Published var templates: [HourTemplate] = []
     @Published var vacations: [VacationRequest] = []
     @Published var defaults = HourDefaults()
     @Published var loginError: String?
     @Published var isBusy = false
 
     let faq: [FAQSection] = MockData.faq
-    let places = ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"]
-    let tasks = ["Büro", "Einlass", "Gruppenführung", "Merch"]
+    /// Arbeitsorte und Aufgaben kommen aus Q Timesheet. Ohne Schnittstelle bleiben die Listen leer.
+    @Published var places: [String] = []
+    @Published var tasks: [String] = []
 
     @Published var notice: String?
 
@@ -78,6 +79,10 @@ final class AppStore: ObservableObject {
     /// Stunden und Urlaub kommen aus Q Timesheet. Fehlt dessen Schnittstelle, bleiben die Termine nutzbar.
     private func loadTimesheet() async {
         do {
+            if AppConfig.useMock { templates = MockData.templates }
+            let options = try await api.options()
+            places = options.places
+            tasks = options.tasks
             hours = try await api.hours()
             vacations = try await api.vacations()
         } catch {

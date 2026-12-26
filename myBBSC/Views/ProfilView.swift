@@ -65,7 +65,7 @@ struct ProfilView: View {
                 .padding(20)
             }
             FooterBar {
-                Button("Abmelden") { store.logout() }
+                Button("Ausloggen") { store.logout() }
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.danger)
                     .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)

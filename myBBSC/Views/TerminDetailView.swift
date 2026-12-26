@@ -149,9 +149,12 @@ struct TerminDetailView: View {
     private func overview(_ event: Event) -> some View {
         VStack(spacing: 8) {
             ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
-                row("Start \(index + 1)", "\(group.time) Uhr")
+                row("Start \(index + 1)", group.time.isEmpty ? "TBA" : "\(group.time) Uhr")
             }
-            row("Ende", "\(event.endFrom) – \(event.endTo) Uhr")
+            if !event.end.name.isEmpty { row("Endlocation", event.end.name) }
+            if !event.endFrom.isEmpty || !event.endTo.isEmpty {
+                row("Ende", [event.endFrom, event.endTo].filter { !$0.isEmpty }.joined(separator: " – ") + " Uhr")
+            }
             HStack {
                 Text("Team").foregroundStyle(Theme.muted)
                 Spacer()

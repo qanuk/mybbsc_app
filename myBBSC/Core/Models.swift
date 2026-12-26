@@ -41,6 +41,9 @@ extension Date {
         guard parts.count == 2 else { return self }
         return deCalendar.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: self) ?? self
     }
+    /// Kalenderwoche nach ISO 8601 (Montag bis Sonntag), wie in Deutschland üblich.
+    var isoWeek: Int { Calendar(identifier: .iso8601).component(.weekOfYear, from: self) }
+    func sameWeek(as other: Date) -> Bool { Calendar(identifier: .iso8601).isDate(self, equalTo: other, toGranularity: .weekOfYear) }
     func sameMonth(as other: Date) -> Bool { deCalendar.isDate(self, equalTo: other, toGranularity: .month) }
     func sameDay(as other: Date) -> Bool { deCalendar.isDate(self, inSameDayAs: other) }
     func adding(days: Int) -> Date { deCalendar.date(byAdding: .day, value: days, to: self) ?? self }
@@ -147,12 +150,15 @@ struct Event: Identifiable, Codable, Hashable {
     var hotel: String?          // nur gesetzt, wenn wirklich gebucht
     var dispoUpdated: String?
     var dispoChanges: String?
+    /// Ist-Zahlen wie im Backend (pp_city_team ohne Fotografen), sobald die Website sie liefert.
+    var countOS: Int? = nil
+    var countCity: Int? = nil
 
-    var osCount: Int { members.filter(\.isOS).count }
-    var cityCount: Int { members.count - osCount }
+    var osCount: Int { countOS ?? members.filter(\.isOS).count }
+    var cityCount: Int { countCity ?? (members.count - members.filter(\.isOS).count) }
     var quotaOS: String { "\(osCount)|\(needOS)" }
     var quotaCity: String { "\(cityCount)|\(needCity)" }
-    var quotaTotal: String { "\(members.count)|\(needOS + needCity)" }
+    var quotaTotal: String { "\(osCount + cityCount)|\(needOS + needCity)" }
     var route: String { starts.map(\.location.name).joined(separator: " / ") + " → " + end.name }
 
     func member(_ id: Int) -> Member? { members.first { $0.id == id } }

@@ -52,6 +52,11 @@ struct TermineView: View {
                     if index == 0 || !filtered[index - 1].date.sameMonth(as: event.date) {
                         SectionLabel(Fmt.month.string(from: event.date)).padding(.top, 6)
                     }
+                    if index == 0 || !filtered[index - 1].date.sameWeek(as: event.date) {
+                        Text("KW \(event.date.isoWeek)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.button)
+                    }
                     EventCard(event: event,
                               myID: store.myID,
                               isOpen: openID == event.id,

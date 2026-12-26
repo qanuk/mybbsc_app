@@ -148,11 +148,11 @@ struct TerminDetailView: View {
     @ViewBuilder
     private func overview(_ event: Event) -> some View {
         VStack(spacing: 8) {
-            ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
-                row("Start \(index + 1)", group.time.isEmpty ? "TBA" : "\(group.time) Uhr")
+            ForEach(event.starts) { group in
+                row(group.location.name, group.time.isEmpty ? "TBA" : "\(group.time) Uhr")
             }
-            ForEach(Array(event.ends.enumerated()), id: \.element.id) { index, location in
-                row(event.ends.count > 1 ? "Endlocation \(index + 1)" : "Endlocation", location.name)
+            ForEach(event.ends) { location in
+                row("Endlocation", location.name)
             }
             if !event.endFrom.isEmpty || !event.endTo.isEmpty {
                 row("Ende", [event.endFrom, event.endTo].filter { !$0.isEmpty }.joined(separator: " – ") + " Uhr")
@@ -233,11 +233,11 @@ struct TerminDetailView: View {
     private func places(_ event: Event) -> some View {
         section("Adressen & Hinweise") {
             HintBox(Leitfaden.fixed.openingHint)
-            ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
-                LocationCard(title: "Start \(index + 1)", location: group.location)
+            ForEach(event.starts) { group in
+                LocationCard(title: "Startlocation", location: group.location)
             }
-            ForEach(Array(event.ends.enumerated()), id: \.element.id) { index, location in
-                LocationCard(title: event.ends.count > 1 ? "Ende \(index + 1)" : "Ende", location: location)
+            ForEach(event.ends) { location in
+                LocationCard(title: "Endlocation", location: location)
             }
             Text(Leitfaden.fixed.examHint).foregroundStyle(Theme.muted)
         }
@@ -272,9 +272,6 @@ struct TerminDetailView: View {
                     .padding(.vertical, 10)
                     .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xECECF1)).frame(height: 1) }
                 }
-            }
-            if event.schedule.isEmpty {
-                Text("Der Ablaufplan liegt noch nicht vor.").foregroundStyle(Theme.muted)
             }
             if !event.scheduleNote.isEmpty {
                 Text("Hinweise für Start oder Endlocation: " + event.scheduleNote).foregroundStyle(Theme.muted)

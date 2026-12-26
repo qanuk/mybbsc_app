@@ -80,7 +80,7 @@ struct KontaktSheet: View {
 
     private var startText: String {
         guard let found = ref.event.group(of: ref.member.id) else { return "Noch nicht zugeordnet" }
-        return "Start \(found.index + 1) · \(ref.event.routeText(found.group))"
+        return ref.event.routeText(found.group)
     }
 }
 
@@ -122,9 +122,9 @@ enum CalendarExport {
 
     static func notes(_ event: Event) -> String {
         var lines = ["Abfahrt Osnabrück: \(event.departure) Uhr"]
-        for (index, group) in event.starts.enumerated() {
+        for group in event.starts {
             let names = group.memberIDs.compactMap { event.member($0)?.first }.joined(separator: ", ")
-            lines.append("Start \(index + 1): \(event.routeText(group)), \(group.time) Uhr, Team: \(names)")
+            lines.append("\(event.routeText(group)), \(group.time) Uhr, Team: \(names)")
         }
         lines.append("Ende: \(event.endFrom) – \(event.endTo) Uhr")
         return lines.joined(separator: "\n")

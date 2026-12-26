@@ -200,14 +200,11 @@ struct EventCard: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(event.starts.enumerated()), id: \.element.id) { index, group in
+                ForEach(event.starts) { group in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(event.routeText(group)).font(.system(size: 13, weight: .semibold))
                         let team = group.memberIDs.compactMap { event.member($0) }
-                        if team.isEmpty {
-                            Text("Start \(index + 1): noch niemand zugeordnet").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                        } else {
-                            Text("Start \(index + 1):").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        if !team.isEmpty {
                             FlowLayout {
                                 ForEach(team) { member in
                                     MemberPill(member: member, isMe: member.id == myID) { onContact(member) }

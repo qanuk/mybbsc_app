@@ -202,12 +202,31 @@ struct PruefenSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = MockData.profile
 
+    /// Belegte und benötigte Plätze wie im Plugin (Summe aus Osnabrück und vor Ort).
+    private var current: Int { event.osCount + event.cityCount }
+    private var required: Int { event.needOS + event.needCity }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     SheetHeader(title: "Bitte prüf deine Daten", subtitle: "Eintragen für \(event.city), \(Fmt.short.string(from: event.date))")
                     HintBox("Neues Semester: Bitte Adresse und Handynummer einmal bestätigen, dann geht es ohne diesen Schritt weiter.")
+                    // Wie im Plugin (page.mybbsc.js): Hinweis, wenn schon alle Plätze belegt sind.
+                    if required > 0 && current >= required {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image("warnung").renderingMode(.template).resizable().scaledToFit().frame(width: 20, height: 20)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Dieses Event ist bereits voll").font(.system(size: 14, weight: .bold))
+                                Text("Aktuell sind \(current) von \(required) Plätzen belegt. Du kannst dich trotzdem eintragen – wir melden uns, sobald wir die finale Auswahl getroffen haben.")
+                                    .font(.system(size: 13))
+                            }
+                        }
+                        .foregroundStyle(Theme.hintText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card(Theme.hintBg, border: Theme.hintLine, padding: 12)
+                    }
                     HStack(spacing: 10) {
                         LabeledField(label: "Vorname", text: $draft.first)
                         LabeledField(label: "Nachname", text: $draft.last)

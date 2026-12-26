@@ -1,104 +1,149 @@
 import Foundation
 
-/// Beispieldaten für die erste Version. Eckige Klammern stehen für Werte, die später aus Städte kommen.
+/// Erfundene Beispieldaten für die Demo ("Demo starten" auf der Anmeldeseite) und für Tests.
+/// Keine echten Personen, Lokale, Adressen, Telefonnummern oder E-Mail-Adressen. Alles liegt nur im Arbeitsspeicher.
+/// Die Telefonnummern stammen aus dem Bereich, den die Bundesnetzagentur für Film und Fernsehen freihält (0171 39200xx).
 enum MockData {
-    static let profile = Profile(memberID: 1, first: "Daniel", last: "Klusmann", address: "Wiesenstraße 2", zip: "49074",
-                                 city: "Osnabrück", email: "daniel@hoersaal-events.de", phone: "+49 170 1234567", shirt: "L",
-                                 registrationType: "Minijob", role: "Stadtverantwortlicher Osnabrück", isAdmin: true,
+    static let profile = Profile(memberID: 1, first: "Alex", last: "Muster", address: "Musterstraße 1", zip: "49074",
+                                 city: "Osnabrück", email: "alex.muster@example.com", phone: "+49 171 3920001", shirt: "L",
+                                 registrationType: "Minijob", role: "Mitarbeiter", isAdmin: false,
                                  hourlyRate: 14, monthLimit: 43, vacationDays: 25)
+
+    static let options = HourOptions(places: ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"],
+                                     tasks: ["Prüfungen", "Scannen", "Zeugnisse"])
+
+    // MARK: Datum (immer relativ zu heute, damit die Demo nie veraltet)
+
+    private static let today = deCalendar.startOfDay(for: Date())
+    /// Der Freitag in frühestens fünf Tagen.
+    private static let friday: Date = {
+        let weekday = deCalendar.component(.weekday, from: today)   // 1 = Sonntag, 6 = Freitag
+        return today.adding(days: (6 - weekday + 7) % 7 + (((6 - weekday + 7) % 7) < 5 ? 7 : 0))
+    }()
+    /// Ein zurückliegender Tag, aber nie vor dem Ersten des laufenden Monats.
+    private static func past(_ days: Int) -> Date {
+        let first = deCalendar.dateInterval(of: .month, for: today)?.start ?? today
+        return max(first, today.adding(days: -days))
+    }
 
     // MARK: Team
 
     private static func person(_ id: Int, _ first: String, _ last: String, _ residence: String?, _ roles: [Role]) -> Member {
-        Member(id: id, first: first, last: last, residence: residence, phone: "+49 171 23456\(String(format: "%02d", id))", roles: roles)
+        Member(id: id, first: first, last: last, residence: residence, phone: "+49 171 39200\(String(format: "%02d", id))", roles: roles)
     }
 
     static let people: [String: Member] = {
         let list = [
-            person(1, "Daniel", "Klusmann", "Osnabrück", [.lead, .car]),
-            person(2, "Lena", "Schmidt", "Osnabrück", [.scan]),
-            person(3, "Jonas", "Weber", "Osnabrück", [.car]),
-            person(4, "Sara", "Meyer", "Osnabrück", [.scan, .lead]),
-            person(5, "Finn", "Becker", "Osnabrück", [.car]),
-            person(6, "Mara", "Koch", "Bielefeld", []),
-            person(7, "Mia", "Hoffmann", "Köln", [.scan]),
-            person(8, "Tim", "Schulz", "Köln", []),
-            person(9, "Ole", "Wagner", "Osnabrück", [.scan]),
-            person(10, "Jule", "Braun", "Hamburg", [.lead]),
-            person(11, "Nele", "Krüger", "Oldenburg", [.scan]),
-            person(12, "Ben", "Lange", "Essen", [.car]),
-            person(13, "Kim", "Vogel", "Essen", [.scan])
+            person(1, "Alex", "Muster", "Osnabrück", [.lead, .car]),
+            person(2, "Lena", "Beispiel", "Osnabrück", [.scan]),
+            person(3, "Jonas", "Mustermann", "Osnabrück", [.car]),
+            person(4, "Sara", "Musterfrau", "Osnabrück", [.scan, .lead]),
+            person(5, "Finn", "Beispiel", "Osnabrück", [.car]),
+            person(6, "Mara", "Muster", "Bielefeld", []),
+            person(7, "Mia", "Mustermann", "Köln", [.scan]),
+            person(8, "Tim", "Beispiel", "Köln", []),
+            person(9, "Ole", "Muster", "Osnabrück", [.scan]),
+            person(10, "Jule", "Musterfrau", "Hamburg", [.lead]),
+            person(11, "Nele", "Beispiel", "Oldenburg", [.scan]),
+            person(12, "Ben", "Muster", "Essen", [.car]),
+            person(13, "Kim", "Mustermann", "Essen", [.scan])
         ]
         return Dictionary(uniqueKeysWithValues: list.map { ($0.first, $0) })
     }()
 
-    private static func members(_ names: [String]) -> [Member] { names.compactMap { people[$0] } }
+    /// Team eines Termins. `end` ordnet Personen (Vorname) einer Endlocation zu.
+    private static func members(_ names: [String], end: [String: String] = [:]) -> [Member] {
+        names.compactMap { name in
+            guard var member = people[name] else { return nil }
+            member.endLocation = end[name] ?? ""
+            return member
+        }
+    }
     private static func ids(_ names: [String]) -> [Int] { names.compactMap { people[$0]?.id } }
 
-    // MARK: Locations
+    // MARK: Locations (erfundene Lokale)
 
-    private static func location(_ id: Int, _ name: String, parking: Bool) -> Location {
-        Location(id: id, name: name, address: "[Adresse]", openingHours: "[Öffnungszeit]", contactName: "[Name]",
-                 contactPhone: "+49 000 000000", mapsURL: "https://maps.google.com/?q=" + (name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""),
-                 parking: parking ? Parking(hint: "[Parkhinweis]", mapsURL: "https://maps.google.com/?q=Parkplatz") : nil)
+    private static func location(_ id: Int, _ name: String, _ street: String, _ city: String, contact: String, parking: Bool) -> Location {
+        Location(id: id, name: name, address: "\(street), \(city)", openingHours: "ab 17:00 Uhr", contactName: contact,
+                 contactPhone: "+49 171 39200\(String(format: "%02d", id))",
+                 mapsURL: "https://maps.google.com/?q=" + (city.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""),
+                 parking: parking ? Parking(hint: "Parkplatz hinter dem Haus", mapsURL: nil) : nil,
+                 contactRole: "Ansprechpartner")
     }
 
-    private static func schedule(_ departure: String, _ start: String, _ end: String) -> [ScheduleItem] {
-        [ScheduleItem(time: departure, text: "Abfahrt Osnabrück"),
-         ScheduleItem(time: start, text: "Start"),
-         ScheduleItem(time: end, text: "Ende, Abbau")]
+    private static func schedule(_ departure: String, _ setup: String, _ start: String, _ teardown: String, _ exam: String) -> [ScheduleItem] {
+        [ScheduleItem(time: departure, text: "Abfahrt", who: "Alle"),
+         ScheduleItem(time: setup, text: "Aufbau", who: "Alle"),
+         ScheduleItem(time: start, text: "Start", who: "Start-Team"),
+         ScheduleItem(time: teardown, text: "Abbau", who: "Alle"),
+         ScheduleItem(time: exam, text: "Prüfungsstart", who: "Ende-Team")]
     }
 
     // MARK: Termine
 
-    static let events: [Event] = [
-        Event(id: 1, date: makeDate(2027, 1, 8), city: "Osnabrück", type: .bbsc, departure: "18:30", endFrom: "23:00", endTo: "01:00",
-              end: location(10, "Alando", parking: true),
-              starts: [StartGroup(id: 11, location: location(11, "Grüner Jäger", parking: false), time: "19:00", memberIDs: ids(["Daniel", "Lena", "Jonas"])),
-                       StartGroup(id: 12, location: location(12, "Hausbrauerei Rampendahl", parking: true), time: "19:30", memberIDs: ids(["Sara", "Finn", "Mara"]))],
-              members: members(["Daniel", "Lena", "Jonas", "Sara", "Finn", "Mara"]), needOS: 6, needCity: 2, registered: true,
-              schedule: schedule("18:30", "19:00", "00:00"), cars: [], scheduleNote: "", hotel: nil,
-              dispoUpdated: nil, dispoChanges: nil),
-        Event(id: 2, date: makeDate(2027, 1, 9), city: "Köln", type: .bbsc, departure: "15:00", endFrom: "23:00", endTo: "01:00",
-              end: location(20, "Papa Joe's Klimperkasten", parking: true),
-              starts: [StartGroup(id: 21, location: location(21, "Brauhaus Früh am Dom", parking: true), time: "18:00", memberIDs: ids(["Lena", "Mia"])),
-                       StartGroup(id: 22, location: location(22, "Gaffel am Dom", parking: false), time: "18:30", memberIDs: ids(["Jonas", "Tim"]))],
-              members: members(["Lena", "Jonas", "Mia", "Tim"]), needOS: 4, needCity: 4, registered: false,
-              schedule: [ScheduleItem(time: "14:45", text: "Treffpunkt am Büro"), ScheduleItem(time: "15:00", text: "Abfahrt Osnabrück"),
-                         ScheduleItem(time: "17:15", text: "Ankunft, Aufbau am Start"), ScheduleItem(time: "18:00", text: "Start"),
-                         ScheduleItem(time: "23:30", text: "Ende, Abbau")],
-              cars: ["Auto 1 · Fahrer: Lena", "Auto 2 · Fahrer: Jonas"], scheduleNote: "", hotel: nil,
-              dispoUpdated: "07.01.2027, 14:32 Uhr", dispoChanges: "Abfahrt, Team"),
-        Event(id: 3, date: makeDate(2027, 1, 10), city: "Hamburg", type: .cbsc, departure: "13:30", endFrom: "23:00", endTo: "01:00",
-              end: location(30, "Zum Silbersack", parking: false),
-              starts: [StartGroup(id: 31, location: location(31, "Gröninger", parking: true), time: "18:00", memberIDs: ids(["Sara", "Finn", "Ole", "Jule"]))],
-              members: members(["Sara", "Finn", "Ole", "Jule"]), needOS: 3, needCity: 4, registered: false,
-              schedule: schedule("13:30", "18:00", "23:30"), cars: ["Auto 1 · Fahrer: Finn"], scheduleNote: "", hotel: nil,
-              dispoUpdated: nil, dispoChanges: nil),
-        Event(id: 4, date: makeDate(2027, 1, 15), city: "Oldenburg", type: .bbsc, departure: "17:45", endFrom: "23:00", endTo: "01:00",
-              end: location(40, "Cubes", parking: true),
-              starts: [StartGroup(id: 41, location: location(41, "Marvin's", parking: false), time: "19:00", memberIDs: ids(["Jonas", "Nele"]))],
-              members: members(["Jonas", "Nele"]), needOS: 2, needCity: 4, registered: false,
-              schedule: schedule("17:45", "19:00", "00:00"), cars: ["Auto 1 · Fahrer: Jonas"], scheduleNote: "", hotel: nil,
-              dispoUpdated: nil, dispoChanges: nil),
-        Event(id: 5, date: makeDate(2027, 1, 16), city: "Essen", type: .bbsc, departure: "15:30", endFrom: "23:00", endTo: "01:00",
-              end: location(50, "Hotel Shanghai", parking: false),
-              starts: [StartGroup(id: 51, location: location(51, "Rü", parking: true), time: "18:00", memberIDs: ids(["Daniel", "Sara", "Ben"])),
-                       StartGroup(id: 52, location: location(52, "Rü", parking: true), time: "18:30", memberIDs: ids(["Finn", "Kim"]))],
-              members: members(["Daniel", "Sara", "Finn", "Ben", "Kim"]), needOS: 3, needCity: 5, registered: true,
-              schedule: schedule("15:30", "18:00", "23:30"), cars: ["Auto 1 · Fahrer: Daniel"], scheduleNote: "", hotel: nil,
+    static let events: [Event] = {
+        var osnabrueck = Event(id: 1, date: friday, city: "Osnabrück", type: .bbsc, departure: "17:00", endFrom: "23:00", endTo: "01:00",
+              end: location(60, "Club Beispiel", "Musterplatz 4", "Osnabrück", contact: "Chris Muster", parking: true),
+              starts: [StartGroup(id: 11, location: location(61, "Kneipe Muster", "Musterstraße 12", "Osnabrück", contact: "Toni Beispiel", parking: false),
+                                  time: "18:00", memberIDs: ids(["Alex", "Lena", "Jonas"])),
+                       StartGroup(id: 12, location: location(62, "Brauhaus Beispiel", "Beispielweg 3", "Osnabrück", contact: "Robin Muster", parking: true),
+                                  time: "18:30", memberIDs: ids(["Finn", "Mara"]))],
+              members: members(["Alex", "Lena", "Jonas", "Sara", "Finn", "Mara"], end: ["Sara": "Club Beispiel"]),
+              needOS: 6, needCity: 2, registered: true,
+              schedule: schedule("17:00", "17:15", "18:00", "21:00", "23:00"), cars: [], scheduleNote: "", hotel: nil,
               dispoUpdated: nil, dispoChanges: nil)
-    ]
+        // In der Demo ist der Leitfaden für den ersten Termin schon bestätigt, damit alle Reiter sichtbar sind.
+        osnabrueck.guideAccepted = Leitfaden.sections.map(\.id)
+
+        let koeln = Event(id: 2, date: friday.adding(days: 1), city: "Köln", type: .bbsc, departure: "14:30", endFrom: "23:00", endTo: "01:00",
+              end: location(70, "Club Muster", "Beispielring 8", "Köln", contact: "Kim Beispiel", parking: true),
+              starts: [StartGroup(id: 21, location: location(71, "Brauhaus Muster", "Musterstraße 5", "Köln", contact: "Sam Muster", parking: true),
+                                  time: "18:00", memberIDs: ids(["Lena", "Mia"])),
+                       StartGroup(id: 22, location: location(72, "Kneipe Beispiel", "Beispielgasse 2", "Köln", contact: "Jo Beispiel", parking: false),
+                                  time: "18:30", memberIDs: ids(["Jonas", "Tim"]))],
+              members: members(["Lena", "Jonas", "Mia", "Tim"]), needOS: 4, needCity: 4, registered: false,
+              schedule: schedule("14:30", "17:15", "18:00", "21:00", "23:00"),
+              cars: ["Auto 1 · Fahrer: Jonas"], scheduleNote: "", hotel: nil,
+              dispoUpdated: nil, dispoChanges: nil)
+
+        let hamburg = Event(id: 3, date: friday.adding(days: 7), city: "Hamburg", type: .cbsc, departure: "13:30", endFrom: "23:00", endTo: "01:00",
+              end: location(80, "Bar Beispiel", "Musterdamm 9", "Hamburg", contact: "Luca Muster", parking: false),
+              starts: [StartGroup(id: 31, location: location(81, "Bar Muster", "Beispielstraße 7", "Hamburg", contact: "Nico Beispiel", parking: true),
+                                  time: "18:00", memberIDs: ids(["Sara", "Finn", "Ole", "Jule"]))],
+              members: members(["Sara", "Finn", "Ole", "Jule"]), needOS: 3, needCity: 4, registered: false,
+              schedule: schedule("13:30", "17:15", "18:00", "21:00", "23:00"), cars: ["Auto 1 · Fahrer: Finn"], scheduleNote: "", hotel: nil,
+              dispoUpdated: nil, dispoChanges: nil)
+
+        let oldenburg = Event(id: 4, date: friday.adding(days: 8), city: "Oldenburg", type: .bbsc, departure: "16:00", endFrom: "23:00", endTo: "01:00",
+              end: location(90, "Club Probe", "Musterwall 6", "Oldenburg", contact: "Maxi Muster", parking: true),
+              starts: [StartGroup(id: 41, location: location(91, "Kneipe Probe", "Beispielstraße 1", "Oldenburg", contact: "Uli Beispiel", parking: false),
+                                  time: "18:00", memberIDs: ids(["Jonas", "Nele"]))],
+              members: members(["Jonas", "Nele"]), needOS: 2, needCity: 4, registered: false,
+              schedule: schedule("16:00", "17:15", "18:00", "21:00", "23:00"), cars: ["Auto 1 · Fahrer: Jonas"], scheduleNote: "", hotel: nil,
+              dispoUpdated: nil, dispoChanges: nil)
+
+        let essen = Event(id: 5, date: friday.adding(days: 14), city: "Essen", type: .bbsc, departure: "15:00", endFrom: "23:00", endTo: "01:00",
+              end: location(95, "Club Demo", "Musterallee 10", "Essen", contact: "Pat Muster", parking: false),
+              starts: [StartGroup(id: 51, location: location(96, "Kneipe Demo", "Beispielplatz 2", "Essen", contact: "Charlie Beispiel", parking: true),
+                                  time: "18:00", memberIDs: ids(["Alex", "Ben"])),
+                       StartGroup(id: 52, location: location(97, "Brauhaus Demo", "Musterweg 11", "Essen", contact: "Jamie Muster", parking: true),
+                                  time: "18:30", memberIDs: ids(["Finn", "Kim"]))],
+              members: members(["Alex", "Sara", "Finn", "Ben", "Kim"], end: ["Sara": "Club Demo"]), needOS: 3, needCity: 5, registered: true,
+              schedule: schedule("15:00", "17:15", "18:00", "21:00", "23:00"), cars: ["Auto 1 · Fahrer: Alex"], scheduleNote: "", hotel: nil,
+              dispoUpdated: nil, dispoChanges: nil)
+
+        return [osnabrueck, koeln, hamburg, oldenburg, essen]
+    }()
 
     // MARK: Stunden
 
     static let hours: [HourEntry] = [
-        HourEntry(id: 1, date: makeDate(2027, 1, 16), start: "17:30", end: "23:30", pause: 0.5, travel: 1.5, driver: true, place: "Essen", task: "Einlass"),
-        HourEntry(id: 2, date: makeDate(2027, 1, 15), start: "10:00", end: "14:00", pause: 0, travel: 0, driver: false, place: "Osnabrück", task: "Büro"),
-        HourEntry(id: 3, date: makeDate(2027, 1, 9), start: "18:00", end: "23:30", pause: 0.5, travel: 2, driver: true, place: "Köln", task: "Einlass",
+        HourEntry(id: 1, date: past(1), start: "17:30", end: "23:30", pause: 0.5, travel: 1.5, driver: true, place: "Essen", task: "Zeugnisse"),
+        HourEntry(id: 2, date: past(2), start: "17:00", end: "23:00", pause: 0.5, travel: 0, driver: false, place: "Osnabrück", task: "Scannen"),
+        HourEntry(id: 3, date: past(8), start: "18:00", end: "23:30", pause: 0.5, travel: 2, driver: true, place: "Köln", task: "Zeugnisse",
                   state: .rueckfrage, hint: "Lena und Jonas haben 18:30 Uhr eingetragen. Bitte Startzeit prüfen, im Team abstimmen und neu sperren."),
-        HourEntry(id: 4, date: makeDate(2027, 1, 8), start: "19:00", end: "00:30", pause: 0.5, travel: 0, driver: false, place: "Osnabrück", task: "Gruppenführung", state: .bestaetigt),
-        HourEntry(id: 5, date: makeDate(2027, 1, 3), start: "12:00", end: "13:00", pause: 0.5, travel: 0, driver: false, place: "Osnabrück", task: "Merch", state: .abgelehnt)
+        HourEntry(id: 4, date: past(9), start: "19:00", end: "00:30", pause: 0.5, travel: 0, driver: false, place: "Osnabrück", task: "Prüfungen", state: .bestaetigt),
+        HourEntry(id: 5, date: past(15), start: "17:00", end: "23:00", pause: 0.5, travel: 1, driver: false, place: "Oldenburg", task: "Scannen", state: .bestaetigt)
     ]
 
     static let templates: [HourTemplate] = [
@@ -114,14 +159,11 @@ enum MockData {
     // MARK: Urlaub
 
     static let vacations: [VacationRequest] = [
-        VacationRequest(id: 1, kind: .urlaub, from: makeDate(2027, 2, 20), to: makeDate(2027, 2, 27), note: "Skiurlaub", state: .beantragt),
-        VacationRequest(id: 2, kind: .fortbildung, from: makeDate(2027, 3, 14), to: makeDate(2027, 3, 14), note: "Erste Hilfe", state: .beantragt),
-        VacationRequest(id: 3, kind: .urlaub, from: makeDate(2027, 3, 29), to: makeDate(2027, 4, 2), note: "Ostern", state: .genehmigt),
-        VacationRequest(id: 4, kind: .krankheit, from: makeDate(2027, 1, 12), to: makeDate(2027, 1, 13), note: "Krank", state: .genehmigt),
-        VacationRequest(id: 5, kind: .urlaub, from: makeDate(2027, 1, 9), to: makeDate(2027, 1, 9), note: "Kurztrip", state: .abgelehnt)
+        VacationRequest(id: 1, kind: .urlaub, from: today.adding(days: 40), to: today.adding(days: 47), note: "Skiurlaub", state: .beantragt),
+        VacationRequest(id: 2, kind: .fortbildung, from: today.adding(days: 60), to: today.adding(days: 60), note: "Erste Hilfe", state: .beantragt),
+        VacationRequest(id: 3, kind: .urlaub, from: today.adding(days: 90), to: today.adding(days: 94), note: "Kurzurlaub", state: .genehmigt),
+        VacationRequest(id: 4, kind: .urlaub, from: today.adding(days: -20), to: today.adding(days: -20), note: "Kurztrip", state: .abgelehnt)
     ]
-
-    // MARK: FAQ (Texte aus dem myBBSC-Plugin übernehmen, hier nur der Stand aus den Mockups)
 }
 
 /// Texte 1:1 aus der Dispo-Mail (Vorlage in Städte), mit denselben Emojis. Später ein zentral gepflegtes Feld in Städte.

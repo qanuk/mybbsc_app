@@ -1,0 +1,92 @@
+name: screenshots
+
+# Klickt die Demo im Simulator durch und legt App-Store-Screenshots ab.
+# Nur von Hand startbar, lädt nichts zu TestFlight hoch.
+# Vorbild: Job "ui" der Prost! Scan App (hoersaalevents/prost-scan-app).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Demo durchklicken
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVICE: iPhone 17 Pro
+      SIZE: 1206x2622
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Neuestes Xcode wählen
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Projekt erzeugen
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Simulator vorbereiten
+        run: |
+          UDID="$(xcrun simctl list devices available -j | DEVICE="$DEVICE" python3 -c 'import json,os,sys; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"]==os.environ["DEVICE"]), ""))')"
+          if [ -z "$UDID" ]; then
+            echo "::error::Simulator $DEVICE nicht gefunden"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          # Saubere Statusleiste wie in App-Store-Bildern
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+
+      - name: Klicktest im Simulator
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/shots"
+          TEST_RUNNER_SHOT_DIR="$RUNNER_TEMP/shots" xcodebuild test \
+            -project myBBSC.xcodeproj \
+            -scheme myBBSCUI \
+            -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/ui.log"
+
+      - name: Fehler zusammenfassen
+        if: failure()
+        run: grep -E "error:|XCTAssert|Knopf fehlt|failed" "$RUNNER_TEMP/ui.log" | sed "s#$GITHUB_WORKSPACE/##" | sort -u | head -60 | sed 's/^/UIERROR /' || true
+
+      - name: Größe prüfen
+        run: |
+          count=0
+          for f in "$RUNNER_TEMP"/shots/*.png; do
+            [ -e "$f" ] || continue
+            count=$((count+1))
+            w="$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')"
+            h="$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')"
+            echo "SHOTSIZE $(basename "$f") ${w}x${h}"
+            [ "${w}x${h}" = "$SIZE" ] || { echo "::error::$(basename "$f") hat ${w}x${h} statt $SIZE"; exit 1; }
+          done
+          [ "$count" -ge 4 ] || { echo "::error::Nur $count Screenshots"; exit 1; }
+          echo "$count Screenshots in $SIZE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Screenshots verkleinert ins Protokoll
+        if: always()
+        run: |
+          for f in "$RUNNER_TEMP"/shots/*.png; do
+            [ -e "$f" ] || continue
+            n="$(basename "$f" .png)"
+            sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out "$RUNNER_TEMP/$n.jpg" >/dev/null
+            base64 -i "$RUNNER_TEMP/$n.jpg" | fold -w 4000 | sed "s/^/SHOT $n /"
+          done
+
+      - name: Screenshots sichern
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots

@@ -9,6 +9,7 @@ struct LoginView: View {
     @AppStorage("keepLoggedIn") private var keepLoggedIn = true
     @AppStorage("saveCredentials") private var saveCredentials = true
     @AppStorage("useMock") private var useMock = false
+    @State private var confirmDemo = false
 
     var body: some View {
         ScrollView {
@@ -67,6 +68,23 @@ struct LoginView: View {
                             .background(Theme.orange, in: RoundedRectangle(cornerRadius: 6))
                     }
                     .disabled(store.isBusy)
+
+                    Button { confirmDemo = true } label: {
+                        Text("Demo starten")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.button)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.button))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.isBusy)
+                    .alert("Demo", isPresented: $confirmDemo) {
+                        Button("Verstanden") { store.startDemo() }
+                        Button("Abbrechen", role: .cancel) {}
+                    } message: {
+                        Text("Die Demo zeigt die App mit erfundenen Terminen, Personen und Stunden. Nichts wird gespeichert oder an bierbachelor.com gesendet.")
+                    }
 
                     Link("Passwort vergessen?", destination: URL(string: "https://www.bierbachelor.com/wp-login.php?action=lostpassword")!)
                         .font(.system(size: 14, weight: .semibold))

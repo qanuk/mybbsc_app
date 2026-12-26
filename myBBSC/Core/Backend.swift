@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum AppConfig {
-    /// Echte Daten sind der Standard. Beispieldaten lassen sich in Debug-Builds auf dem Anmelde-Screen einschalten.
+    /// Echte Daten sind der Standard. Beispieldaten gibt es über "Demo starten" auf der Anmeldeseite (auch im Release-Build).
     static var useMock: Bool { UserDefaults.standard.bool(forKey: "useMock") }
     static let baseURL = URL(string: "https://www.bierbachelor.com/wp-json")!
 }
@@ -71,7 +71,7 @@ struct MockBackend: Backend {
     func saveHour(_ entry: HourEntry) async throws {}
     func lockMonth(year: Int, month: Int) async throws {}
     func vacations() async throws -> [VacationRequest] { MockData.vacations }
-    func options() async throws -> HourOptions { HourOptions(places: ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"], tasks: ["Büro", "Einlass", "Gruppenführung", "Merch"]) }
+    func options() async throws -> HourOptions { MockData.options }
     func requestVacation(_ request: VacationRequest) async throws {}
     func saveProfile(_ profile: Profile) async throws {}
     func requestRegistrationType(_ type: String, message: String) async throws {}

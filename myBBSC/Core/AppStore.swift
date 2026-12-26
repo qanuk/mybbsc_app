@@ -5,7 +5,8 @@ import SwiftUI
 final class AppStore: ObservableObject {
     @Published var profile: Profile?
     @Published var events: [Event] = [] {
-        didSet { Reminders.sync(events) }
+        // In der Demo werden keine Erinnerungen geplant.
+        didSet { if !isDemo { Reminders.sync(events) } }
     }
     @Published var hours: [HourEntry] = []
     @Published var templates: [HourTemplate] = []
@@ -33,6 +34,23 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Demo mit erfundenen Daten: alles nur im Arbeitsspeicher, nichts geht an den Server oder in den Schlüsselbund.
+    @Published private(set) var isDemo = false
+
+    func startDemo() {
+        isDemo = true
+        api = MockBackend()
+        loginError = nil
+        notice = nil
+        showCodeField = false
+        events = MockData.events
+        hours = MockData.hours
+        vacations = MockData.vacations
+        places = MockData.options.places
+        tasks = MockData.options.tasks
+        profile = MockData.profile
+    }
+
     var isLoggedIn: Bool { profile != nil }
     var myID: Int { profile?.memberID ?? -1 }
     var isAdmin: Bool { profile?.isAdmin ?? false }
@@ -46,6 +64,7 @@ final class AppStore: ObservableObject {
         isBusy = true
         loginError = nil
         defer { isBusy = false }
+        isDemo = false
         api = AppConfig.useMock ? MockBackend() : rest
         do {
             // Wordfence nimmt den Zwei-Faktor-Code direkt hinter dem Passwort an.
@@ -94,6 +113,8 @@ final class AppStore: ObservableObject {
 
     func logout() {
         api.signOut()
+        isDemo = false
+        api = AppConfig.useMock ? MockBackend() : rest
         profile = nil
         events = []
         hours = []
@@ -126,7 +147,7 @@ final class AppStore: ObservableObject {
     /// Bestätigte Abschnitte: was die Website kennt, plus was auf diesem Gerät bestätigt wurde.
     func guideAccepted(_ eventID: Int) -> Set<String> {
         _ = guideVersion
-        let local = UserDefaults.standard.stringArray(forKey: guideKey(eventID)) ?? []
+        let local = isDemo ? [] : UserDefaults.standard.stringArray(forKey: guideKey(eventID)) ?? []
         let remote = event(eventID)?.guideAccepted ?? []
         return Set(local).union(remote)
     }
@@ -135,7 +156,7 @@ final class AppStore: ObservableObject {
         var all = guideAccepted(eventID)
         if accepted { all.insert(section) } else { all.remove(section) }
         let list = all.sorted()
-        UserDefaults.standard.set(list, forKey: guideKey(eventID))
+        if !isDemo { UserDefaults.standard.set(list, forKey: guideKey(eventID)) }
         if let index = events.firstIndex(where: { $0.id == eventID }) { events[index].guideAccepted = list }
         guideVersion += 1
         // Die Website speichert es, sobald sie den Endpunkt hat. Bis dahin gilt die Bestätigung auf diesem Gerät.

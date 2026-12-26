@@ -313,7 +313,7 @@ struct MemberPill: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                Text(member.first).font(.system(size: 12, weight: isMe ? .bold : .medium))
+                Text(member.name.trimmingCharacters(in: .whitespaces)).lineLimit(1).font(.system(size: 12, weight: isMe ? .bold : .medium))
                 ForEach(member.roles, id: \.self) { role in
                     Image(systemName: role.icon)
                         .font(.system(size: 10, weight: .semibold))

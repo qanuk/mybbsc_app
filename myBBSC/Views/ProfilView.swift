@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProfilView: View {
     @EnvironmentObject var store: AppStore
+    @AppStorage("faceIDLock") private var faceIDLock = true
     @State private var draft = MockData.profile
     @State private var showType = false
     @State private var saved = false
@@ -45,6 +46,10 @@ struct ProfilView: View {
                         Button("Ändern") { showType = true }.buttonStyle(SmallButtonStyle())
                     }
                     .card(padding: 12)
+
+                    if AppLock.available {
+                        ToggleRow(title: "Mit \(AppLock.methodName) entsperren", icon: "faceid", isOn: $faceIDLock)
+                    }
 
                     NavigationLink {
                         EinstellungenView()

@@ -261,13 +261,20 @@ struct TerminDetailView: View {
             VStack(spacing: 0) {
                 ForEach(event.schedule) { item in
                     HStack(alignment: .top, spacing: 12) {
-                        Text(item.time).font(.system(size: 14, weight: .bold)).frame(width: 52, alignment: .leading)
+                        Text(item.time).font(.system(size: 14, weight: .bold))
+                            .frame(width: item.time.count > 5 ? 104 : 52, alignment: .leading)
                         Text(item.text)
-                        Spacer(minLength: 0)
+                        Spacer(minLength: 8)
+                        if !item.who.isEmpty {
+                            Text(item.who).foregroundStyle(Theme.muted).multilineTextAlignment(.trailing)
+                        }
                     }
                     .padding(.vertical, 10)
                     .overlay(alignment: .top) { Rectangle().fill(Color(hex: 0xECECF1)).frame(height: 1) }
                 }
+            }
+            if event.schedule.isEmpty {
+                Text("Der Ablaufplan liegt noch nicht vor.").foregroundStyle(Theme.muted)
             }
             if !event.scheduleNote.isEmpty {
                 Text("Hinweise für Start oder Endlocation: " + event.scheduleNote).foregroundStyle(Theme.muted)

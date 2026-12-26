@@ -130,6 +130,8 @@ struct ScheduleItem: Identifiable, Codable, Hashable {
     var id = UUID()
     var time: String
     var text: String
+    /// Wer ist dran (dritte Spalte im Ablaufplan der Dispo-Mail), z. B. "Alle".
+    var who: String = ""
 }
 
 struct Event: Identifiable, Codable, Hashable {
@@ -207,6 +209,7 @@ extension ScheduleItem {
         id = (try? c.decode(UUID.self, forKey: .id)) ?? UUID()
         time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
         text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        who = try c.decodeIfPresent(String.self, forKey: .who) ?? ""
     }
 }
 

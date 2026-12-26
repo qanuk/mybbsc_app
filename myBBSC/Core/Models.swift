@@ -116,6 +116,8 @@ struct StartGroup: Identifiable, Codable, Hashable {
     var memberIDs: [Int]
     /// Endlocation dieses Starts (pp_location), falls die Stadt mehrere hat.
     var end: Location? = nil
+    /// Mehrere Endlocations zu einem Start (z. B. Oldenburg), ergänzt aus der Städte-Schnittstelle.
+    var ends: [Location]? = nil
 }
 
 enum EventType: String, Codable, Hashable {
@@ -157,6 +159,8 @@ struct Event: Identifiable, Codable, Hashable {
     /// Ist-Zahlen wie im Backend (pp_city_team ohne Fotografen), sobald die Website sie liefert.
     var countOS: Int? = nil
     var countCity: Int? = nil
+    /// Aufbau, solange der Ablaufplan noch nicht von der Website kommt.
+    var setupFallback: String? = nil
 
     var osCount: Int { countOS ?? members.filter(\.isOS).count }
     var cityCount: Int { countCity ?? (members.count - members.filter(\.isOS).count) }
@@ -166,23 +170,26 @@ struct Event: Identifiable, Codable, Hashable {
     var route: String { starts.map(\.location.name).joined(separator: " / ") + (ends.isEmpty ? "" : " → " + ends.map(\.name).joined(separator: " / ")) }
 
     /// Aufbau aus dem Ablaufplan der Website (Zeile "Aufbau"), sonst leer.
-    var setupTime: String { schedule.first { $0.text == "Aufbau" }?.time ?? "" }
+    var setupTime: String { schedule.first { $0.text == "Aufbau" }?.time ?? setupFallback ?? "" }
     /// Früheste Startzeit aller Starts.
     var firstStartTime: String { starts.map(\.time).filter { !$0.isEmpty }.min() ?? "" }
     /// "18:00 Uhr" oder "TBA", wenn die Website noch keine Zeit liefert (wie im Plugin).
     static func clock(_ time: String) -> String { time.isEmpty ? "TBA" : "\(time) Uhr" }
 
-    /// Endlocation eines Starts: die eigene, sonst die des Termins.
-    func end(of group: StartGroup) -> Location { group.end ?? end }
+    /// Endlocations eines Starts: die eigenen, sonst die des Termins.
+    func ends(of group: StartGroup) -> [Location] {
+        (group.ends ?? [group.end ?? end]).filter { !$0.name.isEmpty }
+    }
     /// "Start → Ende"; ohne bekannte Endlocation nur der Start.
     func routeText(_ group: StartGroup) -> String {
-        let target = end(of: group).name
-        return target.isEmpty ? group.location.name : "\(group.location.name) → \(target)"
+        let targets = ends(of: group).map(\.name)
+        return targets.isEmpty ? group.location.name : "\(group.location.name) → \(targets.joined(separator: " / "))"
     }
     /// Alle Endlocations des Termins ohne Dopplungen und ohne leere Einträge.
     var ends: [Location] {
         var seen = Set<String>()
-        return (starts.map { end(of: $0) } + [end]).filter { !$0.name.isEmpty && seen.insert($0.name.lowercased()).inserted }
+        let all = starts.flatMap { ends(of: $0) } + (starts.isEmpty ? [end] : [])
+        return all.filter { !$0.name.isEmpty && seen.insert($0.name.lowercased()).inserted }
     }
 
     func member(_ id: Int) -> Member? { members.first { $0.id == id } }

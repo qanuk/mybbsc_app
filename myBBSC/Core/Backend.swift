@@ -190,7 +190,10 @@ final class RestBackend: Backend {
         Keychain.set(nil, for: "token")
         Keychain.set(nil, for: "profile")
     }
-    func events() async throws -> [Event] { try await call("GET", "mybbsc/v1/events") }
+    func events() async throws -> [Event] {
+        let events: [Event] = try await call("GET", "mybbsc/v1/events")
+        return await StaedtePublic.enrich(events)
+    }
     func register(eventID: Int) async throws {
         let _: Empty = try await call("POST", "mybbsc/v1/events/\(eventID)/register")
     }

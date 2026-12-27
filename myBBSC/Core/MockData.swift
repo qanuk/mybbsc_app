@@ -6,7 +6,7 @@ import Foundation
 enum MockData {
     static let profile = Profile(memberID: 1, first: "Alex", last: "Muster", address: "Musterstraße 1", zip: "49074",
                                  city: "Osnabrück", email: "alex.muster@example.com", phone: "+49 171 3920001", shirt: "L",
-                                 registrationType: "Minijob", role: "Mitarbeiter", isAdmin: false,
+                                 registrationType: "Minijob", role: "Mitarbeiter", isAdmin: true,
                                  hourlyRate: 14, monthLimit: 43, vacationDays: 25)
 
     static let options = HourOptions(places: ["Essen", "Hamburg", "Köln", "Oldenburg", "Osnabrück"],
